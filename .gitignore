@@ -1,0 +1,21 @@
+@'
+# Rust build artifacts
+target/
+**/*.rs.bk
+*.pdb
+
+# Local databases (tracked usage data is personal)
+*.db
+*.db-wal
+*.db-shm
+
+# Secrets / local config
+.env
+*.local.toml
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.vs/
+.idea/
+'@ | Set-Content -Encoding ascii .gitignore

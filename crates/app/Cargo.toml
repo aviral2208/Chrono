@@ -1,0 +1,19 @@
+[package]
+name = "screentime-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "screentime-app"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+slint = "1.19.1"
+
+[build-dependencies]
+slint-build = "1.19.1"

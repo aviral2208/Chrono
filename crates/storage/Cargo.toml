@@ -1,0 +1,19 @@
+[package]
+name = "screentime-storage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = "0.4.46"
+rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite_migration = "2.9.0"
+screentime-core = { path = "../core" }
+thiserror = "2.0.21"
+tracing = "0.1.44"
+
+[dev-dependencies]
+chrono-tz = "0.10.4"

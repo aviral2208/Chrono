@@ -1,0 +1,45 @@
+// Design system tokens for `screentime-app` (8px grid, radii 8/12/16, dark + light themes).
+
+export global Theme {
+    in-out property <bool> is-dark: true;
+    in-out property <bool> reduce-motion: false;
+
+    // Spacing (8px grid)
+    out property <length> space-1: 4px;
+    out property <length> space-2: 8px;
+    out property <length> space-3: 16px;
+    out property <length> space-4: 24px;
+    out property <length> space-5: 32px;
+
+    // Corner radii
+    out property <length> radius-sm: 8px;
+    out property <length> radius-md: 12px;
+    out property <length> radius-lg: 16px;
+
+    // Motion durations
+    out property <duration> anim-fast: reduce-motion ? 0ms : 160ms;
+    out property <duration> anim-med: reduce-motion ? 0ms : 220ms;
+
+    // Theme surface & text palette
+    out property <color> bg: is-dark ? #0F1115 : #F5F7FA;
+    out property <color> surface: is-dark ? #171A21 : #FFFFFF;
+    out property <color> surface-hover: is-dark ? #1E222B : #EFF2F7;
+    out property <color> border: is-dark ? #232733 : #E2E6EF;
+    out property <color> text-primary: is-dark ? #E6E8EE : #12151C;
+    out property <color> text-muted: is-dark ? #8B93A7 : #5C6478;
+
+    // Accent & colorblind-considerate state palette
+    out property <color> accent: is-dark ? #6366F1 : #4F46E5;
+    out property <color> accent-soft: is-dark ? #6366F126 : #4F46E51A;
+
+    out property <color> state-focused: accent;
+    out property <color> state-visible: #14B8A6;
+    out property <color> state-hidden: #F59E0B;
+    out property <color> state-background: #64748B;
+
+    // Donut app palette
+    out property <color> series-1: accent;
+    out property <color> series-2: #14B8A6;
+    out property <color> series-3: #F59E0B;
+    out property <color> series-4: #8B5CF6;
+}
