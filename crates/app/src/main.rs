@@ -1,5 +1,6 @@
 //! Chrono desktop overview.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod apps;
 mod charts;
 mod motion;
 mod overview;
@@ -27,6 +28,23 @@ fn patch<T: Clone + PartialEq + 'static>(
             model.set_row_data(i, value.clone());
         }
     }
+}
+
+enum Job {
+    Overview(Request),
+    List(Request, String, i32, u64),
+    Detail(Request, String),
+    Icon(usize, String),
+}
+
+fn icon(bytes: Option<&screentime_core::AppIcon>) -> Image {
+    bytes
+        .map(|pixels| {
+            Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
+                pixels, 32, 32,
+            ))
+        })
+        .unwrap_or_default()
 }
 
 fn main() -> anyhow::Result<()> {
@@ -65,15 +83,91 @@ fn main() -> anyhow::Result<()> {
         direction: 0,
         revision: 0,
     }));
-    let (send, receive) = mpsc::channel::<Request>();
+    let (send, receive) = mpsc::channel::<Job>();
+    let list_version = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let worker_version = list_version.clone();
     let weak = ui.as_weak();
     std::thread::Builder::new()
         .name("overview".into())
         .spawn(move || {
-            let mut reader = None;
+            let mut reader: Option<screentime_storage::Reader> = None;
             let mut snapshot = overview::Snapshot::default();
-            while let Ok(first) = receive.recv() {
-                let q = receive.try_iter().last().unwrap_or(first);
+            let mut catalog = apps::Catalog::default();
+            while let Ok(job) = receive.recv() {
+                let q = match job {
+                    Job::Overview(q) => q,
+                    Job::List(q, query, sort, id) => {
+                        use std::sync::atomic::Ordering;
+                        if worker_version.load(Ordering::Relaxed) != id {
+                            continue;
+                        }
+                        let data = catalog.list(&snapshot, q, &query, sort).ok();
+                        let version = worker_version.clone();
+                        let _ = weak.upgrade_in_event_loop(move |ui| {
+                            if ui.get_revision() != q.revision as i32
+                                || version.load(Ordering::Relaxed) != id
+                            {
+                                return;
+                            }
+                            ui.set_busy(false);
+                            let Some(entries) = data else {
+                                ui.set_problem(true);
+                                return;
+                            };
+                            let rows: Vec<_> = entries
+                                .into_iter()
+                                .enumerate()
+                                .map(|(i, stats)| {
+                                    use slint::Model;
+                                    let icon = ui
+                                        .get_catalog()
+                                        .row_data(i)
+                                        .filter(|r| r.stats.path == stats.path)
+                                        .map(|r| r.icon)
+                                        .unwrap_or_default();
+                                    generated::AppItem { stats, icon }
+                                })
+                                .collect();
+                            patch(ui.get_catalog(), &rows, |m| ui.set_catalog(m));
+                        });
+                        continue;
+                    }
+                    Job::Icon(index, path) => {
+                        let id = screentime_core::AppId::from_raw_path(&path);
+                        let Some(bytes) =
+                            reader.as_ref().and_then(|db| db.icon(&id).ok().flatten())
+                        else {
+                            continue;
+                        };
+                        let _ = weak.upgrade_in_event_loop(move |ui| {
+                            use slint::Model;
+                            let model = ui.get_catalog();
+                            if let Some(mut row) = model.row_data(index) {
+                                if row.stats.path.as_str() == path {
+                                    row.icon = icon(Some(&bytes));
+                                    model.set_row_data(index, row);
+                                }
+                            }
+                        });
+                        continue;
+                    }
+                    Job::Detail(q, path) => {
+                        let result = apps::detail(&snapshot, q, &path);
+                        let _ = weak.upgrade_in_event_loop(move |ui| {
+                            if ui.get_revision() != q.revision as i32 {
+                                return;
+                            }
+                            if let Ok((data, points)) = result {
+                                ui.set_detail(data);
+                                ui.set_samples(points.as_slice().into());
+                                ui.set_drawer(true);
+                            } else {
+                                ui.set_problem(true)
+                            }
+                        });
+                        continue;
+                    }
+                };
                 let result = (|| -> anyhow::Result<_> {
                     if reader.is_none() {
                         reader = Some(screentime_storage::Reader::open(&path)?);
@@ -119,16 +213,8 @@ fn main() -> anyhow::Result<()> {
                                 .apps
                                 .into_iter()
                                 .map(|a| AppRow {
-                                    icon: a
-                                        .icon
-                                        .map(|bytes| {
-                                            Image::from_rgba8(
-                                                SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
-                                                    &bytes, 32, 32,
-                                                ),
-                                            )
-                                        })
-                                        .unwrap_or_default(),
+                                    path: a.path.into(),
+                                    icon: icon(a.icon.as_ref()),
                                     initial: a.name.chars().take(1).collect::<String>().into(),
                                     name: a.name.into(),
                                     time: a.time.into(),
@@ -137,6 +223,7 @@ fn main() -> anyhow::Result<()> {
                                 })
                                 .collect();
                             patch(ui.get_apps(), &apps, |m| ui.set_apps(m));
+                            ui.invoke_reload();
                         }
                         Err(_) => ui.set_problem(true),
                     }
@@ -148,7 +235,22 @@ fn main() -> anyhow::Result<()> {
             }
         })?;
     let weak = ui.as_weak();
-    send.send(selection.get())?;
+    send.send(Job::Overview(selection.get()))?;
+    let tx = send.clone();
+    let sel = selection.clone();
+    ui.on_list_apps(move |text, sort| {
+        let id = list_version.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        let _ = tx.send(Job::List(sel.get(), text.to_string(), sort, id));
+    });
+    let tx = send.clone();
+    let sel = selection.clone();
+    ui.on_inspect(move |path| {
+        let _ = tx.send(Job::Detail(sel.get(), path.to_string()));
+    });
+    let tx = send.clone();
+    ui.on_fetch_icon(move |index, path| {
+        let _ = tx.send(Job::Icon(index as usize, path.to_string()));
+    });
     ui.on_action(move |action| {
         let Some(ui) = weak.upgrade() else { return };
         let mut q = selection.get();
@@ -161,7 +263,7 @@ fn main() -> anyhow::Result<()> {
         if action < 10 {
             ui.set_loading(true);
         }
-        if send.send(q).is_err() {
+        if send.send(Job::Overview(q)).is_err() {
             ui.set_problem(true);
             ui.set_loading(false);
         }

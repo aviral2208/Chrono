@@ -1,8 +1,7 @@
 # Chrono · Overview benchmark
 
-Only Overview is in scope for this gate. Show the other destinations and
-search affordance, reserving their full views, palette and slide-over for
-review approval. Preserve native window chrome and single-writer boundaries.
+Overview and Apps share the date toolbar and a read-only worker snapshot.
+App rows open a detail drawer. Keep native chrome and single-writer boundaries.
 
 ## Navigation and wireframes
 
@@ -17,7 +16,7 @@ a maximum 1248 px. Use scroll when space runs out.
 | Joined strip | Screen time and previous delta with sparkline / Daily average / Top app with icon / Estimated battery |
 | Main | Focused bars with average and optional All states stack ∣ Top apps with icon, thin share bar, duration and percent |
 | Lower | Weighted CPU and memory trends, GPU availability ∣ three factual highlights |
-| Apps (later) | Search and sort virtual rows, open App Detail as a slide-over from any app row |
+| Apps | Search and sort virtual rows, open App Detail as a slide-over from any app row |
 | Activity (later) | Rolling year heatmap and day timeline with measured bucket precision |
 | Settings (later) | Appearance, tracking guidance, data and export, About |
 
@@ -69,9 +68,10 @@ Tab and palette. Keep focus visible when virtual rows scroll.
 
 Run the [synthetic preview](../README.md#chrono-overview-preview). A fixed
 clock and an offline label keep the historical fixture separate from live
-tracking. Settings and Ctrl+K open only the appearance choices. App rows
-select and show their values. Destination links announce the preview scope.
-Live freshness, full app details and palette search remain future work.
+tracking. Settings and Ctrl+K open only the appearance choices. Press / to search Apps by name or executable path. Enter opens the first
+match and Esc closes the drawer. Sort by a column, then activate it again
+to reverse the order. Missing values sort last. The list virtualizes rows
+and requests icons on demand. Live freshness and palette search remain future work.
 
 ## Data contract and decisions for review
 

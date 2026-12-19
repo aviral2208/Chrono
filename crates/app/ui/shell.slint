@@ -80,7 +80,8 @@ export component Btn inherits Rectangle {
 export component Sidebar inherits Rectangle {
     in property <bool> rail;
     callback menu;
-    callback pending;
+    in property <int> view;
+    callback navigate(int);
     background: T.surface;
     VerticalLayout {
         padding: root.rail ? T.u : 2 * T.u;
@@ -107,10 +108,10 @@ export component Sidebar inherits Rectangle {
         }
         Rectangle { height: T.u; }
         for nav[i] in ["Overview","Apps","Activity"]: Btn {
-            label: root.rail ? "" : nav; left: true; active: i==0;
+            label: root.rail ? "" : nav; left: true; active: i==root.view;
             height: 4.5 * T.u;
             icon: ["M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z","M3 4H21V20H3Z M3 9H21 M9 9V20","M1 12H6L10 3L15 21L18 12H23"][i];
-            clicked => { if i!=0 {root.pending();} }
+            clicked => { root.navigate(i); }
         }
         Rectangle { vertical-stretch: 1; }
         HorizontalLayout {

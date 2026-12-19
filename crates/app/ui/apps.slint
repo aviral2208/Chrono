@@ -1,0 +1,164 @@
+import {Theme as T} from "theme.slint";
+import {Btn,Label,Title,Panel,Hint} from "shell.slint";
+import {Trend} from "plot.slint";
+import {ListView,ScrollView} from "std-widgets.slint";
+
+export struct AppStats {initial:string,name:string,path:string,time:string,cpu:string,ram:string,energy:string,share:string}
+export struct AppItem {stats:AppStats,icon:image}
+export struct Sample {label:string,cpu:string,ram:string}
+export struct DetailStats {
+    stats:AppStats, focused:string, visible-time:string, hidden:string, background-time:string,
+    a:float,b:float,c:float,d:float,cpu-line:string,ram-line:string
+}
+component Icon inherits Rectangle {
+    in property <image> glyph;
+    in property <string> name;
+    width:3 * T.u;
+    Rectangle {
+        width:parent.width; height:self.width; y:(parent.height - self.height)/2;
+        background:T.hover; border-radius:T.small;
+        if root.glyph.width>0: Image {width:parent.width;height:parent.height;source:root.glyph;}
+        if root.glyph.width==0: Title {text:root.name;horizontal-alignment:center;}
+    }
+}
+export component Applications inherits Rectangle {
+    in property <[AppItem]> rows;
+    in property <bool> busy;
+    in-out property <int> order:1;
+    in-out property <string> query;
+    out property <bool> editing: search.has-focus;
+    callback open(string,image);
+    callback refresh();
+    callback request-icon(int,string);
+    public function find(){search.focus();}
+    VerticalLayout {
+        spacing:2 * T.u;
+        HorizontalLayout {
+            height:5 * T.u; spacing:2 * T.u;
+            Panel {
+                width: min(44 * T.u,root.width / 2);
+                border-color:search.has-focus ? T.accent : T.border;
+                if root.query=="": Label {x:2 * T.u;width:parent.width - 4 * T.u;color:T.muted;text:"Search apps or paths     /";}
+                search := TextInput {
+                    x:2 * T.u; width:parent.width - 7 * T.u; color:T.ink;
+                    vertical-alignment:center; single-line:true; text <=> root.query;
+                    edited=>{root.refresh();}
+                    accepted=>{if !root.busy && root.rows.length>0 {root.open(root.rows[0].stats.path,root.rows[0].icon);}}
+                }
+                if root.query!="": Btn {x:parent.width - 4 * T.u; width:4 * T.u; label:"×";clicked=>{root.query="";root.refresh();}}
+            }
+            Label {text:root.busy?"Loading…":root.rows.length+(root.rows.length==1?" application":" applications");color:T.muted;horizontal-stretch:1;}
+        }
+        Panel {
+            vertical-stretch:1;
+            VerticalLayout {
+                padding:1.5 * T.u;
+                HorizontalLayout {
+                    height:5 * T.u; padding-right:2 * T.u;
+                    Label {text:"   Application";horizontal-stretch:1;color:T.muted;}
+                    for field[i] in ["Screen time","CPU","Memory","Est. energy"]: Btn {
+                        width:14 * T.u; active:abs(root.order)==i+1;
+                        label:field+(self.active?(root.order>0?" ↓":" ↑"):"");
+                        clicked=>{root.order=self.active ? -root.order : i+1;root.refresh();}
+                    }
+                }
+                Rectangle {height:T.hair;background:T.border;}
+                if !root.busy && root.rows.length==0: Label {text:"No matches. Try another name or path.";horizontal-alignment:center;}
+                ListView {
+                    for item[index] in root.rows: Rectangle {
+                        private property <string> identity: item.stats.path;
+                        init => {root.request-icon(index,self.identity);}
+                        changed identity => { root.request-icon(index,self.identity); }
+                        height:7 * T.u;
+                        Btn {width:parent.width;height:parent.height;disabled:root.busy;accessible-label:item.stats.name;
+                            clicked=>{root.open(item.stats.path,item.icon);}
+                        }
+                        HorizontalLayout {
+                            padding-left:T.u; padding-right:2 * T.u;
+                            Icon {glyph:item.icon;name:item.stats.initial;}
+                            Rectangle {width:1.5 * T.u;}
+                            VerticalLayout {
+                                horizontal-stretch:1;padding-top:T.u;padding-bottom:T.u;
+                                Label {text:item.stats.name;font-weight:600;color:T.ink;overflow:elide;}
+                                Label {text:item.stats.share+" of screen time";color:T.muted;font-size:T.caption;}
+                            }
+                            for value in [item.stats.time,item.stats.cpu,item.stats.ram,item.stats.energy]: Label {
+                                width:14 * T.u;text:value;horizontal-alignment:center;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+component MetricChart inherits Rectangle {
+    in property <string> title;
+    in property <string> value;
+    in property <string> path;
+    in property <[Sample]> samples;
+    in property <bool> memory;
+    height:17 * T.u;
+    private property <int> idx: min(samples.length - 1,max(0,floor(hit.mouse-x/self.width*samples.length)));
+    Label {x:0px;text:root.title;color:T.muted;height:3 * T.u;y:0px;}
+    Title {x:0px;width:parent.width;text:root.value;height:3 * T.u;y:0px;horizontal-alignment:right;}
+    Trend {path:root.path;y:5 * T.u;height:10 * T.u;}
+    hit := TouchArea { }
+    if root.idx>=0: Hint {
+        open:hit.has-hover; anchor-y:3 * T.u; height:4 * T.u;width:22 * T.u;
+        x:clamp(hit.mouse-x - self.width/2,0px,root.width - self.width);
+        Label {horizontal-alignment:center;text:root.samples[root.idx].label+"   ·   "+(root.memory?root.samples[root.idx].ram:root.samples[root.idx].cpu);}
+    }
+}
+export component DetailPanel inherits Rectangle {
+    in property <DetailStats> data;
+    in property <image> icon;
+    in property <string> dates;
+    in property <[Sample]> samples;
+    in property <bool> opened;
+    callback dismiss;
+    callback explain;
+    private property <float> progress: opened ? 1 : 0;
+    animate progress { duration:T.swap;easing:ease-out; }
+    visible:opened || progress>0;
+    Rectangle {background:T.bg.transparentize(0.35);opacity:root.progress;TouchArea {clicked=>{root.dismiss();}}}
+    Rectangle {
+        width: min(root.width,61 * T.u);x:parent.width - self.width * root.progress;
+        background:T.surface;border-color:T.border;border-width:T.hair;
+        TouchArea {}
+        ScrollView {
+            content-height:max(self.visible-height,92 * T.u);content-width:self.visible-width;
+            VerticalLayout {
+                width:parent.width - 2 * T.u; height:91 * T.u;y:0px;
+                padding:3 * T.u;spacing:1.5 * T.u;
+                HorizontalLayout {spacing:T.u;height:4 * T.u;
+                    Icon {glyph:root.icon;name:root.data.stats.initial;}
+                    Title {text:root.data.stats.name;overflow:elide;horizontal-stretch:1;font-size:T.heading;}
+                    Btn {label:"Close   Esc";clicked=>{root.dismiss();}}
+                }
+                Label {text:root.data.stats.path;color:T.muted;wrap:char-wrap;}
+                Label {text:"Screen time   ·   "+root.dates;}
+                Title {text:root.data.stats.time+"    "+root.data.stats.share;font-size:T.number;}
+                Rectangle {
+                    height:T.u;
+                    for f[i] in [root.data.a,root.data.b,root.data.c,root.data.d]: Rectangle {
+                        x:parent.width * [0,root.data.a,root.data.a+root.data.b,root.data.a+root.data.b+root.data.c][i];
+                        width:max(0px,parent.width*f - T.hair);
+                        background:[T.accent,T.teal,T.amber,T.slate][i];
+                    }
+                }
+                for state[i] in ["Focused","Visible","Hidden","Background"]: HorizontalLayout {
+                    height:2.5 * T.u; spacing:T.u;
+                    Rectangle {width:T.u;Rectangle {height:T.u;y:T.u*0.75;border-radius:T.u/2;background:[T.accent,T.teal,T.amber,T.slate][i];}}
+                    Label {text:state;}
+                    Label {text:[root.data.focused,root.data.visible-time,root.data.hidden,root.data.background-time][i];horizontal-alignment:right;}
+                }
+                Rectangle {height:T.hair;background:T.border;}
+                MetricChart {title:"Average CPU";value:root.data.stats.cpu;path:root.data.cpu-line;samples:root.samples;}
+                MetricChart {title:"Average memory";value:root.data.stats.ram;path:root.data.ram-line;samples:root.samples;memory:true;}
+                HorizontalLayout {Label {text:"GPU";} Label {text:"Unavailable";horizontal-alignment:right;color:T.muted;}}
+                HorizontalLayout {Btn {label:"Estimated battery  ⓘ";left:true;clicked=>{root.explain();}} Title {text:root.data.stats.energy;horizontal-alignment:right;}}
+            }
+        }
+    }
+}

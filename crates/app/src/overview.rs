@@ -4,9 +4,9 @@ use crate::{
 };
 use chrono::{DateTime, Local, Utc};
 use screentime_analytics::{rank, Metric, Window};
-use screentime_core::{display_name_from_path, AppIcon, Period, WeekStart};
+use screentime_core::{AppIcon, Period, WeekStart};
 use screentime_storage::Reader;
-use std::{collections::HashSet, path::Path};
+use std::collections::HashSet;
 
 pub(crate) const PERIODS: [Period; 5] = [
     Period::Hour,
@@ -49,6 +49,7 @@ impl Request {
 }
 pub(crate) struct Row {
     pub name: String,
+    pub path: String,
     pub icon: Option<AppIcon>,
     pub time: String,
     pub fraction: f32,
@@ -63,7 +64,7 @@ pub(crate) struct Dashboard {
 fn instant(sec: i64) -> anyhow::Result<DateTime<Utc>> {
     DateTime::from_timestamp(sec, 0).ok_or_else(|| anyhow::anyhow!("Date out of range"))
 }
-fn duration(s: u64) -> String {
+pub(crate) fn duration(s: u64) -> String {
     if s >= 3600 {
         format!("{}h {:02}m", s / 3600, s % 3600 / 60)
     } else if s >= 60 || s == 0 {
@@ -83,7 +84,7 @@ fn axis(s: u64) -> String {
 #[derive(Default)]
 pub(crate) struct Snapshot {
     range: std::ops::Range<i64>,
-    rows: Vec<screentime_core::usage::UsageRow>,
+    pub(crate) rows: Vec<screentime_core::usage::UsageRow>,
 }
 pub(crate) fn load(db: &Reader, q: Request, snapshot: &mut Snapshot) -> anyhow::Result<Dashboard> {
     let window = q.window();
@@ -182,19 +183,9 @@ pub(crate) fn load(db: &Reader, q: Request, snapshot: &mut Snapshot) -> anyhow::
         .into_iter()
         .filter(|(_, v)| *v > 0.)
     {
-        let raw = display_name_from_path(Path::new(id.as_str()));
-        let name = raw
-            .split_whitespace()
-            .map(|word| {
-                let mut chars = word.chars();
-                chars.next().map_or_else(String::new, |c| {
-                    format!("{}{}", c.to_uppercase(), chars.as_str())
-                })
-            })
-            .collect::<Vec<_>>()
-            .join(" ");
         out.apps.push(Row {
-            name,
+            name: crate::apps::name(&id),
+            path: id.as_str().into(),
             icon: db.icon(&id).ok().flatten(),
             time: duration(value as u64),
             fraction: value as f32 / focused as f32,

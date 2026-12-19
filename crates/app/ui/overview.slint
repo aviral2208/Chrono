@@ -1,8 +1,9 @@
+import {Applications,AppItem,DetailPanel,DetailStats,Sample} from "apps.slint";
 import {Theme as T} from "theme.slint";
 import {Label,Title,Panel,Btn,Line,Sidebar,Hint} from "shell.slint";
 import {Plot,Trend,Bucket} from "plot.slint";
 import {ScrollView} from "std-widgets.slint";
-export struct AppRow { icon:image, initial:string, name:string, time:string, percent:string, fraction:float }
+export struct AppRow { path:string, icon:image, initial:string, name:string, time:string, percent:string, fraction:float }
 export struct Summary { coarse:bool,current:bool,dates:string,hours:string,minutes:string,daily:string,observed:string,previous:string,delta:string,change:string,energy:string,cpu:string,ram:string,concentration:string,ceiling:float,average:float,mean:string,peak:string,spark:string,cpu-line:string,ram-line:string }
 component Badge inherits Rectangle {
     in property <AppRow> app;
@@ -38,6 +39,28 @@ export component OverviewWindow inherits Window {
     in property <bool> problem;
     in property <bool> loading: true;
     callback action(int);
+    in-out property <int> view;
+    in property <[AppItem]> catalog;
+    in property <DetailStats> detail;
+    in property <[Sample]> samples;
+    in-out property <bool> busy;
+    in-out property <bool> drawer;
+    private property <image> app-icon;
+    callback list-apps(string,int);
+    callback inspect(string);
+    callback fetch-icon(int,string);
+    public function reload(){
+        if view==1 {busy=true;list-apps(browser.query,browser.order);}
+    }
+    function go(dest:int){
+        drawer=false; focus.focus();
+        if dest==2 {notify("Activity is next");return;}
+        view=dest;
+        reload();
+    }
+    function show-app(path:string,icon:image){
+        app-icon=icon; focus.focus();inspect(path);
+    }
     in-out property <bool> reduced <=> T.reduce-motion;
     callback motion-changed(bool);
     changed reduced => {motion-changed(reduced);}
@@ -60,16 +83,23 @@ export component OverviewWindow inherits Window {
     function notify(msg:string){ toast=msg; timer.restart(); }
     function update-stack(){ action(10 + (all ? (enabled-states[0]?1:0)+(enabled-states[1]?2:0)+(enabled-states[2]?4:0)+(enabled-states[3]?8:0) : 1)); }
     timer := Timer { interval: 2200ms; running: false; triggered=>{root.toast="";self.stop();} }
-    sidebar := Sidebar { x:0px; width: (root.rail ? 7 : 29)*T.u; rail: root.rail; menu=>{focus.focus();root.menu=true;} pending=>{root.notify("Overview preview only");} }
+    sidebar := Sidebar { x:0px; width: (root.rail ? 7 : 29)*T.u; rail: root.rail; menu=>{focus.focus();root.menu=true;} view:root.view; navigate(dest)=>{root.go(dest);} }
     Line { x: sidebar.width; }
     focus := FocusScope {
         x: sidebar.width + T.hair; width: parent.width - self.x;
         key-pressed(e)=>{
             if root.menu && e.text.to-lowercase()=="l" {T.is-dark=false;root.menu=false;return accept;}
             if root.menu && e.text.to-lowercase()=="d" {T.is-dark=true;root.menu=false;return accept;}
+            if e.text==Key.Escape && root.info=="" && root.drawer {root.drawer=false;return accept;}
+            if e.text==Key.Escape && browser.editing {focus.focus();return accept;}
             if e.text==Key.Escape {root.menu=false; root.toast="";root.info="";return accept;}
             if e.modifiers.control && e.text.to-lowercase()=="k" {root.menu=!root.menu;return accept;}
             if root.menu || root.info!="" {return reject;}
+            if root.drawer {return reject;}
+            if e.modifiers.control && e.text=="1" {root.go(0);return accept;}
+            if e.modifiers.control && e.text=="2" {root.go(1);return accept;}
+            if browser.editing {return reject;}
+            if e.text=="/" {root.go(1);browser.find();return accept;}
             if e.text==Key.LeftArrow {root.action(5);return accept;}
             if e.text==Key.RightArrow && !root.summary.current {root.action(6);return accept;}
             if e.text.to-lowercase()=="t" {root.action(7);return accept;}
@@ -79,15 +109,15 @@ export component OverviewWindow inherits Window {
         ScrollView {
             horizontal-scrollbar-policy: always-off;
             content-width: self.visible-width;
-            content-height: max(self.visible-height,90 * T.u);
+            content-height: root.view==1 ? self.visible-height : max(self.visible-height,90 * T.u);
             content := Rectangle {
                 width: min(T.limit,focus.width - 7 * T.u);
                 x: (focus.width - self.width)/2;
-                height: clamp(root.height - 6 * T.u, 84 * T.u, 110 * T.u);
+                height: root.view==1 ? root.height - 6 * T.u : clamp(root.height - 6 * T.u, 84 * T.u, 110 * T.u);
                 y: 3 * T.u;
                 toolbar := HorizontalLayout { y:0px;
                     height: 4 * T.u; spacing: T.u;
-                    Title { text:"Overview"; font-size:T.heading; horizontal-stretch:1; }
+                    Title { text:root.view==1?"Apps":"Overview"; font-size:T.heading; horizontal-stretch:1; }
                     Panel {
                         HorizontalLayout {
                             for name[i] in ["Hour","Day","Week","Month","Year"]: Btn {
@@ -112,11 +142,19 @@ export component OverviewWindow inherits Window {
                     y:8 * T.u; spacing:2 * T.u;
                     for i in 3: Rectangle {height:(i==1?40:16)*T.u;background:T.surface;border-radius:T.medium;}
                 }
+                browser := Applications {
+                    visible:root.view==1 && !root.problem && root.bars.length>0;
+                    y:7 * T.u; height:parent.height - self.y;
+                    rows:root.catalog;busy:root.busy;
+                    request-icon(index,path)=>{root.fetch-icon(index,path);}
+                    open(path,icon)=>{root.show-app(path,icon);}
+                    refresh=>{root.reload();}
+                }
                 body := Rectangle {
                     x: root.direction * T.u * root.entering;
                     y: (7 + (root.direction==0 ? root.entering : 0)) * T.u;
                     width: parent.width; height: parent.height - 7 * T.u;
-                    visible: !root.problem && root.bars.length>0;
+                    visible: root.view==0 && !root.problem && root.bars.length>0;
                     opacity: 1 - 0.55 * root.entering;
                     strip := Panel { y:0px;
                         height:16 * T.u;
@@ -194,13 +232,13 @@ export component OverviewWindow inherits Window {
                         VerticalLayout {
                             HorizontalLayout {height:5 * T.u;
                                 Title {text:"Top apps";horizontal-stretch:1;}
-                                Btn {label:"View all  →";tone:T.link;clicked=>{root.notify("Apps opens in the next stage");}}
+                                Btn {label:"View all  →";tone:T.link;clicked=>{root.go(1);}}
                             }
                             if root.apps.length==0: Label {text:"No focused apps";}
                             for app[i] in root.apps: Rectangle {
                                 height:min(6 * T.u,(list.height - 5 * T.u)/8);
                                 row-button := Btn { changed over => { if self.over {root.hovered-row=i;} else if root.hovered-row==i {root.hovered-row=-1;} } active:root.selected==i; accessible-label:app.name; width:parent.width;height:parent.height;
-                                    clicked=>{root.selected=i;root.notify(app.name+"   ·   "+app.time+"   ·   "+app.percent);}
+                                    clicked=>{root.selected=i;root.show-app(app.path,app.icon);}
                                 }
                                 HorizontalLayout {spacing:T.u;padding-left:T.u/2;
                                     x: row-button.over ? T.u / 2 : 0px;
@@ -259,6 +297,11 @@ export component OverviewWindow inherits Window {
                     }
                 }
             }
+        }
+        DetailPanel {
+            opened:root.drawer;data:root.detail;icon:root.app-icon;samples:root.samples;dates:root.summary.dates;
+            dismiss=>{root.drawer=false;}
+            explain=>{root.info="Estimated battery use allocates measured discharge by CPU share. A dash means no confirmed estimate.";}
         }
         if root.info!="": Rectangle {
             TouchArea { clicked=>{root.info="";} }
