@@ -1,8 +1,8 @@
-# screentime
+# Chrono
 
 A local-only, privacy-first Windows screen-time and resource tracker written in pure Rust.
 
-`screentime` tracks, per application (grouping all PIDs sharing an executable path):
+Chrono tracks, per application (grouping all PIDs sharing an executable path):
 1. **Window/Activity State** (1-second resolution):
    - **Focused**: owns the active foreground window, including an eligible floating tool palette. Filtered palettes do not cover other apps for visibility accounting.
    - **Visible**: has an uncovered, non-minimized, non-cloaked window
@@ -35,7 +35,7 @@ crates/
 See [performance baselines and the Windows measurement protocol](docs/perf.md) for reproducible commands, measured costs and outstanding real-machine checks.
 
 ### Minimal Resource Footprint Design
-Because `screentime` is designed to run continuously in the background:
+Because Chrono is designed to run continuously in the background:
 - **Idle-first short-circuit**: `GetLastInputInfo` is checked first each second; when idle > 5 minutes, window enumeration and process/battery polling are skipped.
 - **Window filtering and path caching** — `EnumWindows` skips invisible windows before DWM and process queries. The probe still calls `OpenProcess` and checks the process creation time to guard against PID reuse. A cache hit saves a `QueryFullProcessImageNameW` call. Snapshots still allocate memory for the window list, paths and titles.
 - **Selective `sysinfo` polling**: disables unused `sysinfo` features (`disk`, `network`, `component`, `gpu`, `user`) and refreshes only CPU, memory, and `exe` once per PID.
@@ -89,7 +89,7 @@ For a separate run use `--db .\target\trial\usage.db`. Options include
 `--track-background`, `--retention-days 30` and `--debug`. For diagnostics
 pair `--no-tray` with `--run-for 60`. Only one writer can own a database.
 The notification icon uses the Windows application symbol. Look for the
-Screentime tooltip in hidden icons. Click to pause, resume, toggle background
+Chrono tooltip in hidden icons. Click to pause, resume, toggle background
 tracking, open folders or exit. Pause survives lock and sleep transitions.
 
 Start with Windows is opt-in. The menu saves an absolute launch command under
@@ -146,7 +146,7 @@ See the [backlog](docs/backlog.md) for known time-zone and retention limits.
 
 ## Known Limitations
 
-1. **Estimated Battery Drain**: Windows does not expose true per-process Watt/mWh counters. When on battery (`!is_charging`), `screentime` estimates per-app energy as:
+1. **Estimated Battery Drain**: Windows does not expose true per-process Watt/mWh counters. When on battery (`!is_charging`), Chrono estimates per-app energy as:
    `system_discharge_rate_mw * (interval_hours) * (app_cpu / total_cpu)`.
    This omits display brightness, GPU, disk, and Wi-Fi radio draw and must be treated as an estimate only.
 2. **GPU Utilization (`None`)**: `StubGpuProbe` returns `None` in Phase 1. Phase 2 plans to add Windows PDH `"GPU Engine"` counters per PID and optional NVML integration.

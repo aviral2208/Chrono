@@ -1,6 +1,6 @@
 # Domain docs
 
-All crates in screentime share one domain vocabulary and one set of architecture decision records (ADRs).
+All crates in Chrono share one domain vocabulary and one set of architecture decision records (ADRs).
 
 ## Before exploring
 

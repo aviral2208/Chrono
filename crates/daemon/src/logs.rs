@@ -87,7 +87,7 @@ impl<S: Subscriber> Layer<S> for Log {
             count
         );
         if self.write(&line).is_err() {
-            eprintln!("Screentime log write failed")
+            eprintln!("Chrono log write failed")
         }
     }
 }

@@ -85,7 +85,7 @@ impl Tray {
             .data
             .szTip
             .iter_mut()
-            .zip(format!("Screentime - {}", status.text()).encode_utf16())
+            .zip(format!("Chrono - {}", status.text()).encode_utf16())
         {
             *slot = c;
         }
@@ -110,7 +110,7 @@ impl Tray {
             let menu = Menu(CreatePopupMenu()?);
             let item =
                 |id, flags, label: &str| AppendMenuW(menu.0, flags, id, &HSTRING::from(label));
-            item(0, MF_GRAYED, &format!("Screentime - {}", state.text()))?;
+            item(0, MF_GRAYED, &format!("Chrono - {}", state.text()))?;
             item(
                 1,
                 MF_STRING,
@@ -182,7 +182,7 @@ impl Tray {
                         MessageBoxW(
                             Some(self.data.hWnd),
                             windows::core::w!("Could not update startup."),
-                            windows::core::w!("Screentime"),
+                            windows::core::w!("Chrono"),
                             MB_OK | MB_ICONERROR,
                         );
                     }

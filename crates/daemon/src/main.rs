@@ -123,7 +123,7 @@ fn main() -> anyhow::Result<()> {
             let message = HSTRING::from(err.to_string());
             // SAFETY: Both UTF-16 strings live throughout the modal call.
             unsafe {
-                MessageBoxW(None, &message, w!("Screentime"), MB_OK | MB_ICONERROR);
+                MessageBoxW(None, &message, w!("Chrono"), MB_OK | MB_ICONERROR);
             }
         }
     }

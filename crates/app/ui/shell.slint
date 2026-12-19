@@ -36,7 +36,7 @@ component Item inherits Rectangle {
 }
 
 export component Shell inherits Window {
-    title: "Screentime";
+    title: "Chrono";
     min-width: Theme.min-w;
     min-height: Theme.min-h;
     preferred-width: 144 * Theme.unit;
@@ -54,7 +54,7 @@ export component Shell inherits Window {
                 padding: 1.5 * Theme.unit;
                 padding-top: 3 * Theme.unit;
                 spacing: Theme.unit;
-                Item { rail: root.rail; label: "Screentime"; icon: "M3 12 A9 9 0 1 1 12 21 M12 6 V12 L16 15 M3 16 H9 M5 20 H9"; }
+                Item { rail: root.rail; label: "Chrono"; icon: "M3 12 A9 9 0 1 1 12 21 M12 6 V12 L16 15 M3 16 H9 M5 20 H9"; }
                 Rectangle { height: 2 * Theme.unit; }
                 Item { rail: root.rail; selected: true; label: "Overview"; icon: "M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z"; }
                 Item { rail: root.rail; label: "Apps"; icon: "M3 4H21V20H3Z M3 9H21 M9 9V20"; }
