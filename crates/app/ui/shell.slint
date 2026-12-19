@@ -1,0 +1,78 @@
+import "fonts/Inter-Regular.ttf";
+import "fonts/Inter-SemiBold.ttf";
+import { Theme } from "theme.slint";
+
+component Item inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> rail;
+    in property <bool> selected;
+    height: 5 * Theme.unit;
+    border-radius: Theme.small;
+    background: selected ? Theme.raised : transparent;
+    HorizontalLayout {
+        padding-left: 1.5 * Theme.unit;
+        spacing: 1.5 * Theme.unit;
+        Path {
+            width: 2.5 * Theme.unit;
+            height: self.width;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: root.icon;
+            stroke: root.selected ? Theme.accent : Theme.muted;
+            stroke-width: 1.6 * Theme.hair;
+        }
+        if !root.rail: Text {
+            text: root.label;
+            color: root.selected ? Theme.ink : Theme.muted;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+export component Shell inherits Window {
+    title: "Screentime";
+    min-width: Theme.min-w;
+    min-height: Theme.min-h;
+    preferred-width: 144 * Theme.unit;
+    preferred-height: 94 * Theme.unit;
+    default-font-family: "Inter";
+    default-font-size: Theme.body;
+    background: Theme.bg;
+    private property <bool> rail: self.width < Theme.breakpoint;
+    HorizontalLayout {
+        Rectangle {
+            width: (root.rail ? 9 : 25) * Theme.unit;
+            background: Theme.surface;
+            VerticalLayout {
+                padding: 1.5 * Theme.unit;
+                padding-top: 3 * Theme.unit;
+                spacing: Theme.unit;
+                Item { rail: root.rail; label: "Screentime"; icon: "M3 12 A9 9 0 1 1 12 21 M12 6 V12 L16 15 M3 16 H9 M5 20 H9"; }
+                Rectangle { height: 2 * Theme.unit; }
+                Item { rail: root.rail; selected: true; label: "Overview"; icon: "M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z"; }
+                Item { rail: root.rail; label: "Apps"; icon: "M3 4H21V20H3Z M3 9H21 M9 9V20"; }
+                Item { rail: root.rail; label: "App Detail"; icon: "M4 20V12 M12 20V4 M20 20V8"; }
+                Item { rail: root.rail; label: "Activity"; icon: "M1 12H6L10 3L15 21L18 12H23"; }
+                Rectangle { vertical-stretch: 1; }
+                Item { rail: root.rail; label: "Settings"; icon: "M2 7H8 M12 7H22 M2 17H13 M17 17H22 M8 4H12V10H8Z M13 14H17V20H13Z"; }
+                Rectangle {
+                    height: 5 * Theme.unit;
+                    background: toggle.has-hover || key.has-focus ? Theme.raised : transparent;
+                    border-radius: Theme.small;
+                    Item { rail: root.rail; label: Theme.is-dark ? "Light mode" : "Dark mode"; icon: "M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z M12 3V21"; }
+                    toggle := TouchArea { clicked => { Theme.is-dark = !Theme.is-dark; } }
+                    key := FocusScope {
+                        key-pressed(e) => {
+                            if e.text == " " || e.text == Key.Return { Theme.is-dark = !Theme.is-dark; return accept; }
+                            return reject;
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle { width: Theme.hair; background: Theme.border; }
+        Rectangle { horizontal-stretch: 1; @children }
+    }
+}
