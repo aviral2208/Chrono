@@ -60,6 +60,7 @@ fn main() -> anyhow::Result<()> {
         at: today,
         today,
         mask: 1,
+        direction: 0,
         revision: 0,
     }));
     let (send, receive) = mpsc::channel::<Request>();
@@ -94,6 +95,15 @@ fn main() -> anyhow::Result<()> {
                     match result {
                         Ok(data) => {
                             ui.set_problem(false);
+                            if refresh_apps {
+                                let direction = if ui.get_period() != q.period as i32 {
+                                    0
+                                } else {
+                                    q.direction
+                                };
+                                ui.set_direction(direction);
+                                ui.set_page(ui.get_page() + 1);
+                            }
                             ui.set_summary(data.summary);
                             ui.set_period(q.period as i32);
                             patch(ui.get_bars(), &data.bars, |m| ui.set_bars(m));

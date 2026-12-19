@@ -1,5 +1,5 @@
 import {Theme as T} from "theme.slint";
-import {Label,Title,Btn,Panel} from "shell.slint";
+import {Label,Hint} from "shell.slint";
 export struct Bucket { label:string, tip:string, present:bool, today:bool, a:float,b:float,c:float,d:float }
 export component Trend inherits Rectangle {
     in property <string> path;
@@ -16,6 +16,9 @@ export component Plot inherits Rectangle {
     private property <int> hover: -1;
     private property <int> index: 0;
     private property <int> shown: hover>=0 ? hover : key.has-focus ? index : -1;
+    private property <int> last-slot: 0;
+    private property <bool> inspecting: shown >= 0 && shown < bars.length;
+    changed shown => { if inspecting { last-slot = shown; } }
     private property <[brush]> colors: [T.accent,T.teal,T.amber,T.slate];
     private property <length> slot: graph.width / max(1,bars.length);
     private property <length> bar-w: min(4.5 * T.u, slot * 0.66);
@@ -28,7 +31,12 @@ export component Plot inherits Rectangle {
         }
         for bar[i] in root.bars: Rectangle {
             x: root.slot * i; width: root.slot;
-            background: root.shown==i ? T.hover : bar.today ? T.tint : transparent;
+            background: bar.today ? T.tint : transparent;
+            Rectangle {
+                background: T.hover;
+                opacity: root.shown == i ? 1 : 0;
+                animate opacity { duration: T.quick; easing: ease-out; }
+            }
             for v[j] in [bar.a,bar.b,bar.c,bar.d]: Rectangle {
                 x: (parent.width - self.width)/2;
                 width: root.bar-w;
@@ -50,11 +58,14 @@ export component Plot inherits Rectangle {
             Rectangle { width: 11 * T.u; height: 2.5 * T.u; x: parent.width - self.width; y: -self.height/2; background: T.raised; border-radius: T.small;
                 Label { text: root.mean; color: T.ink; font-size: T.caption; horizontal-alignment: center; } }
         }
-        if root.shown>=0 && root.shown<root.bars.length: Panel {
-            width: 24 * T.u; height: (root.bars[root.shown].present ? 16 : 5) * T.u;
+        if root.last-slot < root.bars.length: Hint {
+            open: root.inspecting;
+            anchor-y: (parent.height - self.height) / 2;
+            width: 24 * T.u; height: (root.bars[root.last-slot].present ? 16 : 5) * T.u;
             background: T.raised;
-            x: max(0px,min(parent.width - self.width,root.shown<root.bars.length/2 ? (root.shown+1)*root.slot : root.shown*root.slot - self.width));
-            Label { x: 1.5 * T.u; text: root.bars[root.shown].tip; color: T.ink; }
+            x: max(0px,min(parent.width - self.width,root.last-slot<root.bars.length/2 ? (root.last-slot+1)*root.slot : root.last-slot*root.slot - self.width));
+            animate x { duration: root.inspecting ? T.quick : 0ms; easing: ease-out; }
+            Label { x: 1.5 * T.u; text: root.bars[root.last-slot].tip; color: T.ink; }
         }
     }
     key := FocusScope {

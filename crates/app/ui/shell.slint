@@ -8,6 +8,16 @@ export component Title inherits Label { color: T.ink; font-size: T.subheading; f
 export component Panel inherits Rectangle {
     background: T.surface; border-width: T.hair; border-color: T.border; border-radius: T.medium;
 }
+// Keep the last content mounted long enough to fade out without intercepting input.
+export component Hint inherits Panel {
+    in property <bool> open;
+    in property <length> anchor-y;
+    background: T.raised;
+    opacity: open ? 1 : 0;
+    visible: open || self.opacity > 0;
+    y: anchor-y + (1 - self.opacity) * T.u / 2;
+    animate opacity { duration: T.quick; easing: ease-out; }
+}
 export component Line inherits Rectangle { background: T.border; width: T.hair; }
 export component Btn inherits Rectangle {
     in property <string> label;
@@ -23,9 +33,14 @@ export component Btn inherits Rectangle {
     accessible-label: label;
     height: 4 * T.u; min-width: 4 * T.u;
     opacity: disabled ? 0.5 : 1;
-    background: hit.pressed ? T.border : active ? T.tint : transparent;
+    background: hit.pressed ? T.border : transparent;
+    Rectangle {
+        background: T.tint; border-radius: T.small;
+        opacity: root.active && !hit.pressed ? 1 : 0;
+        animate opacity { duration: T.ease; easing: ease-out; }
+    }
     Rectangle { background:T.hover; border-radius:T.small;
-        opacity:root.over && !root.disabled && !root.active && !hit.pressed ? 1 : 0;
+        opacity:root.over && !root.disabled && !hit.pressed ? (root.active ? 0.4 : 1) : 0;
         animate opacity {duration:T.ease;easing:ease-out;}
     }
     border-color: key.has-focus ? T.accent : outline ? T.border : transparent;

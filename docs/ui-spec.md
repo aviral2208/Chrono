@@ -35,7 +35,14 @@ and hairline separators. Separate canvas, panel and floating tones in each
 theme. Theme owns colours and sizes. Body contrast target 4.5, graphics 3.
 Reserve violet for focus, active controls and share bars. Teal, amber and
 slate appear in state breakdowns with labelled keys and separated segments.
-Use 160 ms ease-out and zero duration with reduced motion.
+Use neutral black (#101010) and charcoal surfaces in dark mode. Light mode
+uses vivid violet (#5531F5) for focused time. Keep value geometry fixed
+during hover. Fade hints over 120 ms and ease controls and rows over 160 ms.
+On period changes, retain the previous snapshot until the new one arrives,
+then fade and shift the result by 8 px over 200 ms. Earlier and later ranges
+move in opposite directions. Changes in granularity enter vertically.
+Chrono skips transitions if Reduce motion is selected in Appearance or if
+Windows Animation effects is off. The application never changes the OS setting.
 
 Components include NavItem, Button, segmented toolbar, KPI strip, Sparkline,
 Bucket, Legend, AppRow, Resource, Highlights, Tooltip, Skeleton and Toast.

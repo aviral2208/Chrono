@@ -21,6 +21,7 @@ pub(crate) struct Request {
     pub at: DateTime<Utc>,
     pub today: DateTime<Utc>,
     pub mask: u8,
+    pub direction: i32,
     pub revision: u64,
 }
 impl Request {
@@ -29,6 +30,7 @@ impl Request {
     }
     pub fn navigate(&mut self, action: i32) -> anyhow::Result<()> {
         let ranges = self.window().ranges(&Local)?;
+        let previous = self.at;
         match action {
             0..=4 => self.period = action as usize,
             5 => self.at = instant(ranges.current.start - 1)?,
@@ -36,6 +38,11 @@ impl Request {
             7 => self.at = self.today,
             _ => self.mask = (action - 10) as u8,
         }
+        self.direction = match self.at.cmp(&previous) {
+            std::cmp::Ordering::Less => -1,
+            std::cmp::Ordering::Greater => 1,
+            std::cmp::Ordering::Equal => 0,
+        };
         self.revision += 1;
         Ok(())
     }

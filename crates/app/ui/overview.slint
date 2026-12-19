@@ -1,5 +1,5 @@
 import {Theme as T} from "theme.slint";
-import {Label,Title,Panel,Btn,Line,Sidebar} from "shell.slint";
+import {Label,Title,Panel,Btn,Line,Sidebar,Hint} from "shell.slint";
 import {Plot,Trend,Bucket} from "plot.slint";
 import {ScrollView} from "std-widgets.slint";
 export struct AppRow { icon:image, initial:string, name:string, time:string, percent:string, fraction:float }
@@ -23,6 +23,18 @@ export component OverviewWindow inherits Window {
     in property <[AppRow]> apps;
     in property <int> period: 2;
     in property <int> revision;
+    // Only start the transition when the worker has delivered the new period.
+    in property <int> page;
+    in property <int> direction;
+    private property <float> settled: page;
+    animate settled {duration:T.swap; easing:ease-out;}
+    private property <float> entering: T.reduce-motion ? 0 : clamp(page - settled, 0, 1);
+    private property <float> menu-opacity: menu ? 1 : 0;
+    animate menu-opacity {duration:T.ease;easing:ease-out;}
+    private property <string> row-hint;
+    changed hovered-row => {
+        if hovered-row>=0 && hovered-row<apps.length {row-hint=apps[hovered-row].name;}
+    }
     in property <bool> problem;
     in property <bool> loading: true;
     callback action(int);
@@ -81,7 +93,7 @@ export component OverviewWindow inherits Window {
                         }
                     }
                     Btn {width:4 * T.u;icon:"M15 5L8 12L15 19";clicked=>{root.action(5);}}
-                    Label { text:root.summary.dates; horizontal-alignment:center; width: 18 * T.u; color:T.ink; }
+                    Label { opacity: 1 - 0.6 * root.entering; text:root.summary.dates; horizontal-alignment:center; width: 18 * T.u; color:T.ink; }
                     Btn {width:4 * T.u;icon:"M9 5L16 12L9 19";disabled:root.summary.current;clicked=>{root.action(6);}}
                     Btn {label:"Today";outline:true;disabled:root.summary.current;clicked=>{root.action(7);}}
                 }
@@ -93,15 +105,16 @@ export component OverviewWindow inherits Window {
                         Btn { label:root.problem?"Retry":"Today";outline:true;clicked=>{root.action(root.problem?root.period:7);} }
                     }
                 }
-                if root.loading: VerticalLayout {
+                if root.loading && root.bars.length==0 && !root.problem: VerticalLayout {
                     y:8 * T.u; spacing:2 * T.u;
                     for i in 3: Rectangle {height:(i==1?40:16)*T.u;background:T.surface;border-radius:T.medium;}
                 }
                 body := Rectangle {
-                    y: 7 * T.u; height: parent.height - self.y;
-                    visible: !root.problem && root.bars.length>0 && !root.loading;
-                    opacity: self.visible?1:0;
-                    animate opacity {duration:T.ease;easing:ease-out;}
+                    x: root.direction * T.u * root.entering;
+                    y: (7 + (root.direction==0 ? root.entering : 0)) * T.u;
+                    width: parent.width; height: parent.height - 7 * T.u;
+                    visible: !root.problem && root.bars.length>0;
+                    opacity: 1 - 0.55 * root.entering;
                     strip := Panel { y:0px;
                         height:16 * T.u;
                         HorizontalLayout {
@@ -183,10 +196,13 @@ export component OverviewWindow inherits Window {
                             if root.apps.length==0: Label {text:"No focused apps";}
                             for app[i] in root.apps: Rectangle {
                                 height:min(6 * T.u,(list.height - 5 * T.u)/8);
-                                Btn { changed over => { if self.over {root.hovered-row=i;} else if root.hovered-row==i {root.hovered-row=-1;} } active:root.selected==i; accessible-label:app.name; width:parent.width;height:parent.height;
+                                row-button := Btn { changed over => { if self.over {root.hovered-row=i;} else if root.hovered-row==i {root.hovered-row=-1;} } active:root.selected==i; accessible-label:app.name; width:parent.width;height:parent.height;
                                     clicked=>{root.selected=i;root.notify(app.name+"   ·   "+app.time+"   ·   "+app.percent);}
                                 }
                                 HorizontalLayout {spacing:T.u;padding-left:T.u/2;
+                                    x: row-button.over ? T.u / 2 : 0px;
+                                    width: parent.width - T.u/2;
+                                    animate x {duration:T.ease;easing:ease-out;}
                                     Rectangle {width:3 * T.u;Badge { app:app; y:(parent.height - self.height)/2; }}
                                     Label {width:root.compact?11 * T.u:16 * T.u; overflow:elide; text:app.name;color:T.ink;}
                                     Rectangle {horizontal-stretch:1;
@@ -230,11 +246,12 @@ export component OverviewWindow inherits Window {
                             for text-value in [root.summary.peak,root.summary.change,root.summary.concentration]: Label {text:text-value;}
                         }
                     }
-                    if root.compact && root.hovered-row>=0 && root.hovered-row<root.apps.length: Panel {
-                        x:list.x; y:list.y - 4 * T.u; width:list.width; height:4 * T.u; background:T.raised;
-                        Label {text:root.apps[root.hovered-row].name;horizontal-alignment:center;}
+                    Hint {
+                        open: root.compact && root.hovered-row>=0 && root.hovered-row<root.apps.length;
+                        x:list.x; anchor-y:list.y - 4 * T.u; width:list.width; height:4 * T.u; background:T.raised;
+                        Label {text:root.row-hint;horizontal-alignment:center;}
                     }
-                    if delta.over: Panel {x:T.u;y:strip.height;width:29 * T.u;height:4 * T.u;background:T.raised;
+                    Hint {open:delta.over; x:T.u;anchor-y:strip.height;width:29 * T.u;height:4 * T.u;background:T.raised;
                         Label {text:root.summary.previous;horizontal-alignment:center;}
                     }
                 }
@@ -250,10 +267,11 @@ export component OverviewWindow inherits Window {
                 }
             }
         }
-        if root.menu: Rectangle {
+        if root.menu || root.menu-opacity>0: Rectangle {
+            opacity: root.menu-opacity;
             background:T.bg.transparentize(0.4);
             TouchArea {clicked=>{root.menu=false;}}
-            Panel {width:43 * T.u;height:22 * T.u; y:10 * T.u; x:(parent.width - self.width)/2;background:T.raised;
+            Panel {width:43 * T.u;height:22 * T.u; y:(9 + root.menu-opacity) * T.u; x:(parent.width - self.width)/2;background:T.raised;
                 VerticalLayout {padding:2 * T.u;spacing:T.u;
                     Title {text:"Appearance";}
                     Btn {label:"Light    L";active:!T.is-dark;clicked=>{T.is-dark=false;root.menu=false;}}
