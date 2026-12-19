@@ -15,6 +15,7 @@ use windows::{
     },
 };
 const HEALTH: u32 = WM_APP + 5;
+const SHOW_MENU: u32 = WM_APP + 6;
 const CHANGE: u32 = WM_APP + 1;
 const FINISHED: u32 = WM_APP + 2;
 const CLASS: windows::core::PCWSTR = w!("Screentime.Events");
@@ -24,6 +25,14 @@ unsafe extern "system" fn dispatch(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -
     // Repost only scalar event codes to avoid holding references across callbacks.
     unsafe {
         match msg {
+            // Shell notifications can arrive directly, bypassing GetMessageW.
+            // Queue a distinct command so the popup runs outside the callback.
+            CALLBACK => {
+                if matches!(l.0 as u32, WM_RBUTTONUP | WM_LBUTTONUP) {
+                    let _ = PostMessageW(Some(hwnd), SHOW_MENU, WPARAM(0), LPARAM(0));
+                }
+                LRESULT(0)
+            }
             code if code != 0 && code == TASKBAR.load(Ordering::Relaxed) => {
                 let _ = PostMessageW(Some(hwnd), RECREATE, WPARAM(0), LPARAM(0));
                 LRESULT(0)
@@ -161,7 +170,7 @@ impl Desktop {
                         t.update(&self.status, true)?;
                     }
                 }
-                CALLBACK if matches!(msg.lParam.0 as u32, WM_RBUTTONUP | WM_LBUTTONUP) => {
+                SHOW_MENU => {
                     if let Some(t) = &mut self.tray {
                         if t.popup(&mut self.status, tx)? {
                             return Ok(());
