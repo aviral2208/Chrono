@@ -2,19 +2,9 @@ import {Activity,DateCell,Lane} from "activity.slint";
 import {Applications,AppItem,DetailPanel,DetailStats,Sample} from "apps.slint";
 import {Theme as T} from "theme.slint";
 import {Label,Title,Panel,Btn,Line,Sidebar,Hint} from "shell.slint";
-import {Plot,Trend,Bucket} from "plot.slint";
+import {Plot,Bucket} from "plot.slint";
 import {ScrollView} from "std-widgets.slint";
-export struct AppRow { path:string, icon:image, initial:string, name:string, time:string, percent:string, fraction:float }
-export struct Summary { coarse:bool,current:bool,dates:string,hours:string,minutes:string,daily:string,observed:string,previous:string,delta:string,change:string,energy:string,cpu:string,ram:string,concentration:string,ceiling:float,average:float,mean:string,peak:string,spark:string,cpu-line:string,ram-line:string }
-component Badge inherits Rectangle {
-    in property <AppRow> app;
-    width: 3 * T.u; height: self.width;
-    border-radius: T.small; background: T.hover;
-    if app.icon.width>0: Image { width:parent.width; height:parent.height; source: root.app.icon; }
-    if app.icon.width==0: Label { text: root.app.initial; horizontal-alignment: center; }
-}
-component Small inherits Label { font-size: T.caption; color: T.muted; }
-component Value inherits Title { font-size: T.number; }
+import { AppRow, Summary, ScreenTime, DailyAverage, Leader, Battery, TopApps, Resources, Highlights } from "modules.slint";
 export component OverviewWindow inherits Window {
     title: "Chrono"; min-width: T.min-w; min-height: T.min-h;
     preferred-width: 160 * T.u; preferred-height: 100 * T.u;
@@ -192,48 +182,13 @@ export component OverviewWindow inherits Window {
                         height:16 * T.u;
                         HorizontalLayout {
                             padding:2 * T.u;spacing:2 * T.u;
-                            VerticalLayout {
-                                horizontal-stretch: 12;
-                                Label {text:"Screen time";}
-                                HorizontalLayout {alignment:start;spacing:T.u/2;
-                                    Value {text:root.summary.hours;}
-                                    Label {text:"h";}
-                                    Value {text:root.summary.minutes;}
-                                    Label {text:"m";}
-                                }
-                                HorizontalLayout {
-                                    delta := Btn {width:10 * T.u;label:root.summary.delta; outline:true; clicked=>{root.notify(root.summary.previous);} }
-                                    Rectangle {width:T.u;}
-                                    if !root.compact: Trend {path:root.summary.spark;horizontal-stretch:1;height:3 * T.u;}
-                                }
-                            }
+                            screen := ScreenTime {horizontal-stretch:12;summary:root.summary;compact:root.compact; explain=>{root.notify(root.summary.previous);}}
                             Line {}
-                            VerticalLayout {
-                                horizontal-stretch: 9;
-                                Label {text:root.period==0?"This hour":"Daily average";}
-                                Value {text:root.summary.daily;}
-                                Small {text:root.period==0?"Focused time":root.summary.observed;}
-                            }
+                            DailyAverage {horizontal-stretch:9;summary:root.summary;period:root.period;}
                             Line {}
-                            VerticalLayout {
-                                horizontal-stretch: 14;
-                                Label {text:"Top app";}
-                                HorizontalLayout {spacing:T.u;
-                                    if root.apps.length>0: Rectangle {width:3 * T.u; Badge {app:root.apps[0];y:(parent.height - self.height)/2;} }
-                                    Title {text:root.apps.length>0?root.apps[0].name:"—";overflow:elide;horizontal-stretch:1;}
-                                }
-                                Small {text:root.apps.length>0?root.apps[0].time+"   ·   "+root.apps[0].percent:"No screen time";}
-                            }
+                            Leader {horizontal-stretch:14;apps:root.apps;}
                             Line {}
-                            VerticalLayout {
-                                horizontal-stretch: 10;
-                                Label {text:"Battery";}
-                                HorizontalLayout {alignment:start;spacing:T.u;
-                                    Value {text:root.summary.energy;}
-                                    Small {text:"Wh";}
-                                }
-                                Btn {label:"Estimated  ⓘ";left:true;clicked=>{root.info="Estimated battery use shares discharge by CPU use. A dash means no confirmed estimate.";}}
-                            }
+                            Battery {horizontal-stretch:10;summary:root.summary;explain=>{root.info="Estimated battery use shares discharge by CPU use. A dash means no confirmed estimate.";}}
                         }
                     }
                     private property <length> split: self.width * 0.59;
@@ -259,72 +214,27 @@ export component OverviewWindow inherits Window {
                             Plot {bars:root.bars;ticks:root.ticks;ceiling:root.summary.ceiling;average:root.summary.average;mean:root.summary.mean;vertical-stretch:1;}
                         }
                     }
-                    list := Rectangle {
+                    list := TopApps {
                         x:body.split + 3 * T.u; width:parent.width - self.x; y:hero.y; height:hero.height;
-                        VerticalLayout {
-                            HorizontalLayout {height:5 * T.u;
-                                Title {text:"Top apps";horizontal-stretch:1;}
-                                Btn {label:"View all  →";tone:T.link;clicked=>{root.go(1);}}
-                            }
-                            if root.apps.length==0: Label {text:"No focused apps";}
-                            for app[i] in root.apps: Rectangle {
-                                height:min(6 * T.u,(list.height - 5 * T.u)/8);
-                                row-button := Btn { changed over => { if self.over {root.hovered-row=i;} else if root.hovered-row==i {root.hovered-row=-1;} } active:root.selected==i; accessible-label:app.name; width:parent.width;height:parent.height;
-                                    clicked=>{root.selected=i;root.show-app(app.path,app.icon);}
-                                }
-                                HorizontalLayout {spacing:T.u;padding-left:T.u/2;
-                                    x: row-button.over ? T.u / 2 : 0px;
-                                    width: parent.width - T.u/2;
-                                    animate x {duration:T.ease;easing:ease-out;}
-                                    Rectangle {width:3 * T.u;Badge { app:app; y:(parent.height - self.height)/2; }}
-                                    Label {width:root.compact?11 * T.u:16 * T.u; overflow:elide; text:app.name;color:T.ink;}
-                                    Rectangle {horizontal-stretch:1;
-                                        Rectangle { height:T.u/2;y:(parent.height - self.height)/2;background:T.border;border-radius:T.u/4;
-                                            Rectangle {x:0px; width:parent.width * app.fraction;background:T.accent;border-radius:T.u/4;}
-                                        }
-                                    }
-                                    Label {width:7 * T.u;text:app.time;horizontal-alignment:right;color:T.ink;}
-                                    Small {width:6 * T.u;text:app.percent;horizontal-alignment:right;}
-                                }
-                            }
-                            Rectangle {vertical-stretch:1;}
-                        }
+                        apps:root.apps;compact:root.compact;hovered-row <=> root.hovered-row;selected <=> root.selected;
+                        view-all=>{root.go(1);}
+                        show-app(path,icon)=>{root.show-app(path,icon);}
                     }
                     Rectangle {y:hero.y + hero.height + 3 * T.u; height:T.hair; background:T.border;}
-                    Rectangle {
+                    Resources {
                         x:0px; width:body.split; y:hero.y + hero.height + 5 * T.u; height:18 * T.u;
-                        VerticalLayout {spacing:T.u;
-                            Title {text:"Resource usage";height:3 * T.u;}
-                            HorizontalLayout {spacing:2 * T.u;
-                                for name[i] in ["Avg CPU","Avg memory"]: VerticalLayout {
-                                    horizontal-stretch:1;
-                                    Label {text:name;}
-                                    Title {text:i==0?root.summary.cpu:root.summary.ram;font-size:T.heading;}
-                                    Trend {path:i==0?root.summary.cpu-line:root.summary.ram-line; height:5 * T.u; tone:T.slate;}
-                                }
-                                Line {}
-                                VerticalLayout {
-                                    horizontal-stretch:1;
-                                    Label {text:"GPU";}
-                                    Btn {label:"Unavailable  ⓘ";clicked=>{root.info="GPU telemetry is unavailable in this build.";}}
-                                    Rectangle {height:5 * T.u;}
-                                }
-                            }
-                        }
+                        summary:root.summary;explain=>{root.info="GPU telemetry is unavailable in this build.";}
                     }
-                    Rectangle {
+                    Highlights {
                         x:list.x;width:list.width;y:hero.y + hero.height + 5 * T.u;height:18 * T.u;
-                        VerticalLayout {
-                            Title {text:"Highlights";height:3 * T.u;}
-                            for text-value in [root.summary.peak,root.summary.change,root.summary.concentration]: Label {text:text-value;}
-                        }
+                        summary:root.summary;
                     }
                     Hint {
                         open: root.compact && root.hovered-row>=0 && root.hovered-row<root.apps.length;
                         x:list.x; anchor-y:list.y - 4 * T.u; width:list.width; height:4 * T.u; background:T.raised;
                         Label {text:root.row-hint;horizontal-alignment:center;}
                     }
-                    Hint {open:delta.over; x:T.u;anchor-y:strip.height;width:29 * T.u;height:4 * T.u;background:T.raised;
+                    Hint {open:screen.hovering; x:T.u;anchor-y:strip.height;width:29 * T.u;height:4 * T.u;background:T.raised;
                         Label {text:root.summary.previous;horizontal-alignment:center;}
                     }
                 }

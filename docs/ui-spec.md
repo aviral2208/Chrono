@@ -104,6 +104,15 @@ durations. Live freshness and palette search remain future work.
   period and hidden apps. Hiding affects presentation only. Make clear that
   totals and selected-period exports still include hidden usage.
 
+## Module boundaries
+
+Overview composes ScreenTime, DailyAverage, Leader, Battery, TopApps,
+Resources and Highlights from crates/app/ui/modules.slint. The page owns
+layout, navigation and hover state. Modules accept presentation values and
+emit actions. Plot and Trend share the same theme. Modules do not open
+connections or start timers. A future Home layout can reuse these modules
+without keeping the entire Overview mounted.
+
 ## Performance and verification
 
 Keep Slint state on the event loop. Send owned view models through

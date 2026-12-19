@@ -1,0 +1,133 @@
+// Dashboard modules consume display values and emit actions. No module owns a
+// reader, refresh timer, navigation state or knowledge of its enclosing page.
+import {Theme as T} from "theme.slint";
+import {Label,Title,Btn,Line} from "shell.slint";
+import {Trend} from "plot.slint";
+
+export struct AppRow { path:string, icon:image, initial:string, name:string, time:string, percent:string, fraction:float }
+export struct Summary { coarse:bool,current:bool,dates:string,hours:string,minutes:string,daily:string,observed:string,previous:string,delta:string,change:string,energy:string,cpu:string,ram:string,concentration:string,ceiling:float,average:float,mean:string,peak:string,spark:string,cpu-line:string,ram-line:string }
+component Badge inherits Rectangle {
+    in property <AppRow> app;
+    width: 3 * T.u; height: self.width;
+    border-radius: T.small; background: T.hover;
+    if app.icon.width>0: Image { width:parent.width; height:parent.height; source: root.app.icon; }
+    if app.icon.width==0: Label { text: root.app.initial; horizontal-alignment: center; }
+}
+component Small inherits Label { font-size: T.caption; color: T.muted; }
+component Value inherits Title { font-size: T.number; }
+
+export component ScreenTime inherits VerticalLayout {
+    in property <Summary> summary;
+    in property <bool> compact;
+    out property <bool> hovering: delta.over;
+    callback explain();
+    Label {text:"Screen time";}
+    HorizontalLayout {alignment:start;spacing:T.u/2;
+        Value {text:root.summary.hours;}
+        Label {text:"h";}
+        Value {text:root.summary.minutes;}
+        Label {text:"m";}
+    }
+    HorizontalLayout {
+        delta := Btn {width:10 * T.u;label:root.summary.delta; outline:true; clicked=>{root.explain();} }
+        Rectangle {width:T.u;}
+        if !root.compact: Trend {path:root.summary.spark;horizontal-stretch:1;height:3 * T.u;}
+    }
+}
+
+export component DailyAverage inherits VerticalLayout {
+    in property <Summary> summary;
+    in property <int> period;
+    Label {text:root.period==0?"This hour":"Daily average";}
+    Value {text:root.summary.daily;}
+    Small {text:root.period==0?"Focused time":root.summary.observed;}
+}
+
+export component Leader inherits VerticalLayout {
+    in property <[AppRow]> apps;
+    Label {text:"Top app";}
+    HorizontalLayout {spacing:T.u;
+        if root.apps.length>0: Rectangle {width:3 * T.u; Badge {app:root.apps[0];y:(parent.height - self.height)/2;} }
+        Title {text:root.apps.length>0?root.apps[0].name:"—";overflow:elide;horizontal-stretch:1;}
+    }
+    Small {text:root.apps.length>0?root.apps[0].time+"   ·   "+root.apps[0].percent:"No screen time";}
+}
+
+export component Battery inherits VerticalLayout {
+    in property <Summary> summary;
+    callback explain();
+    Label {text:"Battery";}
+    HorizontalLayout {alignment:start;spacing:T.u;
+        Value {text:root.summary.energy;}
+        Small {text:"Wh";}
+    }
+    Btn {label:"Estimated  ⓘ";left:true;clicked=>{root.explain();}}
+}
+
+export component TopApps inherits Rectangle {
+    in property <[AppRow]> apps;
+    in property <bool> compact;
+    in-out property <int> hovered-row;
+    in-out property <int> selected;
+    callback view-all();
+    callback show-app(string,image);
+    VerticalLayout {
+        HorizontalLayout {height:5 * T.u;
+            Title {text:"Top apps";horizontal-stretch:1;}
+            Btn {label:"View all  →";tone:T.link;clicked=>{root.view-all();}}
+        }
+        if root.apps.length==0: Label {text:"No focused apps";}
+        for app[i] in root.apps: Rectangle {
+            height:min(6 * T.u,(root.height - 5 * T.u)/8);
+            row-button := Btn { changed over => { if self.over {root.hovered-row=i;} else if root.hovered-row==i {root.hovered-row=-1;} } active:root.selected==i; accessible-label:app.name; width:parent.width;height:parent.height;
+                clicked=>{root.selected=i;root.show-app(app.path,app.icon);}
+            }
+            HorizontalLayout {spacing:T.u;padding-left:T.u/2;
+                x: row-button.over ? T.u / 2 : 0px;
+                width: parent.width - T.u/2;
+                animate x {duration:T.ease;easing:ease-out;}
+                Rectangle {width:3 * T.u;Badge { app:app; y:(parent.height - self.height)/2; }}
+                Label {width:root.compact?11 * T.u:16 * T.u; overflow:elide; text:app.name;color:T.ink;}
+                Rectangle {horizontal-stretch:1;
+                    Rectangle { height:T.u/2;y:(parent.height - self.height)/2;background:T.border;border-radius:T.u/4;
+                        Rectangle {x:0px; width:parent.width * app.fraction;background:T.accent;border-radius:T.u/4;}
+                    }
+                }
+                Label {width:7 * T.u;text:app.time;horizontal-alignment:right;color:T.ink;}
+                Small {width:6 * T.u;text:app.percent;horizontal-alignment:right;}
+            }
+        }
+        Rectangle {vertical-stretch:1;}
+    }
+}
+
+export component Resources inherits Rectangle {
+    in property <Summary> summary;
+    callback explain();
+    VerticalLayout {spacing:T.u;
+        Title {text:"Resource usage";height:3 * T.u;}
+        HorizontalLayout {spacing:2 * T.u;
+            for name[i] in ["Avg CPU","Avg memory"]: VerticalLayout {
+                horizontal-stretch:1;
+                Label {text:name;}
+                Title {text:i==0?root.summary.cpu:root.summary.ram;font-size:T.heading;}
+                Trend {path:i==0?root.summary.cpu-line:root.summary.ram-line; height:5 * T.u; tone:T.slate;}
+            }
+            Line {}
+            VerticalLayout {
+                horizontal-stretch:1;
+                Label {text:"GPU";}
+                Btn {label:"Unavailable  ⓘ";clicked=>{root.explain();}}
+                Rectangle {height:5 * T.u;}
+            }
+        }
+    }
+}
+
+export component Highlights inherits Rectangle {
+    in property <Summary> summary;
+    VerticalLayout {
+        Title {text:"Highlights";height:3 * T.u;}
+        for text-value in [root.summary.peak,root.summary.change,root.summary.concentration]: Label {text:text-value;}
+    }
+}
