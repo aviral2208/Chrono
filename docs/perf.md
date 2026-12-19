@@ -339,7 +339,7 @@ Minimized behaviour with refresh is unverified. No daemon budgets were tested.
 
 ## Chrono Overview benchmark gate
 
-Follow the [preview instructions](../README.md#chrono-overview-preview).
+Follow the [preview instructions](../README.md#chrono-desktop-preview).
 Windows release, Winit software, synthetic week of 14–20 December 2026.
 Set CHRONO_PREVIEW_SIZE to 1280x800 and SLINT_SCALE_FACTOR to 1 for this
 measurement. After a 3 s settle, six working-set samples at roughly 5 s

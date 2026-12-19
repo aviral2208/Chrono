@@ -1,3 +1,4 @@
+import {Activity,DateCell,Lane} from "activity.slint";
 import {Applications,AppItem,DetailPanel,DetailStats,Sample} from "apps.slint";
 import {Theme as T} from "theme.slint";
 import {Label,Title,Panel,Btn,Line,Sidebar,Hint} from "shell.slint";
@@ -40,6 +41,22 @@ export component OverviewWindow inherits Window {
     in property <bool> loading: true;
     callback action(int);
     in-out property <int> view;
+    in property <[DateCell]> dates;
+    in property <[Lane]> lanes;
+    in property <[string]> hours;
+    in property <int> minutes;
+    in property <string> day-title;
+    in property <string> day-total;
+    in property <bool> coarse;
+    in property <bool> day-problem;
+    in-out property <bool> day-busy;
+    private property <int> day:364;
+    callback select-day(int);
+    function choose(index:int){
+        day=clamp(index,0,364);
+        day-busy=true;
+        select-day(day);
+    }
     in property <[AppItem]> catalog;
     in property <DetailStats> detail;
     in property <[Sample]> samples;
@@ -54,7 +71,7 @@ export component OverviewWindow inherits Window {
     }
     function go(dest:int){
         drawer=false; focus.focus();
-        if dest==2 {notify("Activity is next");return;}
+        if dest==2 && (dates.length==0 || day-problem) {choose(day);}
         view=dest;
         reload();
     }
@@ -98,6 +115,14 @@ export component OverviewWindow inherits Window {
             if root.drawer {return reject;}
             if e.modifiers.control && e.text=="1" {root.go(0);return accept;}
             if e.modifiers.control && e.text=="2" {root.go(1);return accept;}
+            if e.modifiers.control && e.text=="3" {root.go(2);return accept;}
+            if root.view==2 {
+                if e.text==Key.LeftArrow {root.choose(root.day - 1);return accept;}
+                if e.text==Key.RightArrow {root.choose(root.day+1);return accept;}
+                if e.text.to-lowercase()=="t" {root.choose(364);return accept;}
+                if e.text=="/" {root.go(1);browser.find();return accept;}
+                return reject;
+            }
             if browser.editing {return reject;}
             if e.text=="/" {root.go(1);browser.find();return accept;}
             if e.text==Key.LeftArrow {root.action(5);return accept;}
@@ -106,7 +131,14 @@ export component OverviewWindow inherits Window {
             if e.text.to-float()>=1 && e.text.to-float()<=5 {root.action(e.text.to-float()-1);return accept;}
             return reject;
         }
+        if root.view==2: Activity {
+            cells:root.dates;lanes:root.lanes;hours:root.hours;minutes:root.minutes;
+            title:root.day-title;total:root.day-total;coarse:root.coarse;busy:root.day-busy;
+            day:root.day;problem:root.day-problem;
+            choose(index)=>{root.choose(index);}
+        }
         ScrollView {
+            visible:root.view!=2;
             horizontal-scrollbar-policy: always-off;
             content-width: self.visible-width;
             content-height: root.view==1 ? self.visible-height : max(self.visible-height,90 * T.u);

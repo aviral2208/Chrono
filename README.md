@@ -28,7 +28,7 @@ crates/
   analytics/  Pure calendar series, comparisons, rankings, app detail, heatmaps and timelines
   daemon/     Per-user Windows tray and tracking coordinator
   cli/        `live`, `track`, `report`, `seed-demo` and Windows `cache-icons`
-  app/        Slint Overview preview using a seeded read-only database
+  app/        Slint desktop preview using a seeded read-only database
   perf/       Standalone synthetic collector workloads and dev-only Criterion benchmarks
 ```
 
@@ -81,7 +81,7 @@ Only one `track` process can own a database at a time. It holds an exclusive OS 
 
 ---
 
-## Chrono Overview preview
+## Chrono desktop preview
 
 Use a new, isolated demo path. The review clock is fixed at 19 December
 2026, 17:35 UTC+05:30. Run the seed step once.
@@ -92,14 +92,23 @@ cargo run --release -p screentime-cli -- seed-demo --db .scratch/chrono-review.d
 cargo run --release -p screentime-app -- --db .scratch/chrono-review.db
 ```
 
-Use Ctrl+K then L or D for appearance. Keys 1–5 select hour through year,
+Use Ctrl+K then L or D for appearance. Chrono animations default to On
+independently of Windows. Toggle them in Appearance for the current session.
+Use Ctrl+1 for Overview, Ctrl+2 for Apps, or Ctrl+3 for Activity.
+Press / to find applications by name or path. Select a column to sort and
+an app to inspect its resource history. Escape closes the detail drawer.
+Activity shows 365 local dates. Pick a date to view simultaneous app lanes.
+Recent observations are grouped into 10-minute totals and older ones retain
+hourly precision. Use Left and Right to step by one day and T for today.
+
+On Overview and Apps, keys 1–5 select hour through year,
 Left and Right move between periods, and T returns to the demo date.
 Focus the chart and press Left or Right to inspect buckets. Daily averages
 include observed zero days and exclude missing days. The optional stack
 counts simultaneous applications separately. The battery estimate is in Wh.
 
-The preview reads on demand and has no live tracking connection. Other
-views and the full command palette are deferred. The existing package,
+The preview reads on demand and has no live tracking connection.
+Home, full Settings and the command palette are deferred. The existing package,
 executable, storage and Windows startup identifiers remain unchanged.
 
 ## Windows daemon

@@ -1,5 +1,6 @@
-//! Chrono desktop overview.
+//! Chrono desktop preview.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod activity;
 mod apps;
 mod charts;
 mod motion;
@@ -32,6 +33,7 @@ fn patch<T: Clone + PartialEq + 'static>(
 
 enum Job {
     Overview(Request),
+    Day(usize, u64),
     List(Request, String, i32, u64),
     Detail(Request, String),
     Icon(usize, String),
@@ -86,16 +88,43 @@ fn main() -> anyhow::Result<()> {
     let (send, receive) = mpsc::channel::<Job>();
     let list_version = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let worker_version = list_version.clone();
+    let day_version = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let worker_day = day_version.clone();
     let weak = ui.as_weak();
     std::thread::Builder::new()
-        .name("overview".into())
+        .name("analytics".into())
         .spawn(move || {
             let mut reader: Option<screentime_storage::Reader> = None;
             let mut snapshot = overview::Snapshot::default();
+            let mut calendar = activity::Calendar::default();
             let mut catalog = apps::Catalog::default();
             while let Ok(job) = receive.recv() {
                 let q = match job {
                     Job::Overview(q) => q,
+                    Job::Day(index, version) => {
+                        use std::sync::atomic::Ordering;
+                        if worker_day.load(Ordering::Relaxed) != version {
+                            continue;
+                        }
+                        if reader.is_none() {
+                            reader = screentime_storage::Reader::open(&path).ok();
+                        }
+                        let result = reader
+                            .as_ref()
+                            .and_then(|db| calendar.load(db, today, index).ok());
+                        let latest = worker_day.clone();
+                        let _ = weak.upgrade_in_event_loop(move |ui| {
+                            if latest.load(Ordering::Relaxed) != version {
+                                return;
+                            }
+                            ui.set_day_busy(false);
+                            ui.set_day_problem(result.is_none());
+                            if let Some(day) = result {
+                                activity::present(&ui, day);
+                            }
+                        });
+                        continue;
+                    }
                     Job::List(q, query, sort, id) => {
                         use std::sync::atomic::Ordering;
                         if worker_version.load(Ordering::Relaxed) != id {
@@ -250,6 +279,11 @@ fn main() -> anyhow::Result<()> {
     let tx = send.clone();
     ui.on_fetch_icon(move |index, path| {
         let _ = tx.send(Job::Icon(index as usize, path.to_string()));
+    });
+    let tx = send.clone();
+    ui.on_select_day(move |day| {
+        let id = day_version.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        let _ = tx.send(Job::Day(day as usize, id));
     });
     ui.on_action(move |action| {
         let Some(ui) = weak.upgrade() else { return };

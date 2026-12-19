@@ -1,4 +1,4 @@
-# Chrono · Overview benchmark
+# Chrono · Desktop prototype
 
 Overview and Apps share the date toolbar and a read-only worker snapshot.
 App rows open a detail drawer. Keep native chrome and single-writer boundaries.
@@ -17,7 +17,7 @@ a maximum 1248 px. Use scroll when space runs out.
 | Main | Focused bars with average and optional All states stack ∣ Top apps with icon, thin share bar, duration and percent |
 | Lower | Weighted CPU and memory trends, GPU availability ∣ three factual highlights |
 | Apps | Search and sort virtual rows, open App Detail as a slide-over from any app row |
-| Activity (later) | Rolling year heatmap and day timeline with measured bucket precision |
+| Activity | Rolling year heatmap and day timeline with measured bucket precision |
 | Settings (later) | Appearance, tracking guidance, data and export, About |
 
 Screen time counts focused seconds. Use the same unfiltered denominator for
@@ -64,14 +64,18 @@ and failure guidance. Keep the chart as the single dominant visual.
 Preserve text editing and local arrow navigation. Settings is reachable by
 Tab and palette. Keep focus visible when virtual rows scroll.
 
-## Overview review build
+## Desktop review build
 
-Run the [synthetic preview](../README.md#chrono-overview-preview). A fixed
+Run the [synthetic preview](../README.md#chrono-desktop-preview). A fixed
 clock and an offline label keep the historical fixture separate from live
 tracking. Settings and Ctrl+K open only the appearance choices. Press / to search Apps by name or executable path. Enter opens the first
 match and Esc closes the drawer. Sort by a column, then activate it again
 to reverse the order. Missing values sort last. The list virtualizes rows
-and requests icons on demand. Live freshness and palette search remain future work.
+and requests icons on demand. Activity uses a rolling local calendar with separate styles for absent days
+and observed days without focus. Selecting a date loads only that day's rows
+after caching the heatmap. Ten-minute columns preserve state totals at narrow
+widths. Hourly data is never subdivided. Hovering shows the interval and state
+durations. Live freshness and palette search remain future work.
 
 ## Data contract and decisions for review
 

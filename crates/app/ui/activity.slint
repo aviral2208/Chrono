@@ -1,0 +1,160 @@
+import {Theme as T} from "theme.slint";
+import {Btn,Label,Title,Panel,Hint} from "shell.slint";
+import {ListView,ScrollView} from "std-widgets.slint";
+export struct DateCell {week:int,weekday:int,description:string,month:string,level:int}
+export struct Lane {app:string,time:string,paths:[string],tips:[string]}
+export component Activity inherits Rectangle {
+    in property <[DateCell]> cells;
+    in property <[Lane]> lanes;
+    in property <[string]> hours;
+    in property <int> minutes;
+    in property <string> title;
+    in property <string> total;
+    in property <bool> coarse;
+    in property <bool> busy;
+    in property <bool> problem;
+    in property <int> day;
+    callback choose(int);
+    private property <int> hover: -1;
+    private property <int> hovered-lane: -1;
+    private property <int> slot: 0;
+    changed day => {hovered-lane=-1;}
+    private property <string> tip: hovered-lane>=0 && hovered-lane<lanes.length
+        && slot>=0 && slot<lanes[hovered-lane].tips.length ?
+        lanes[hovered-lane].app+"    "+lanes[hovered-lane].tips[slot] : "";
+    private property <[brush]> colors:[T.accent,T.teal,T.amber,T.slate];
+    private property <length> name-w:19 * T.u;
+    private property <length> time-w:9 * T.u;
+    ScrollView {
+        horizontal-scrollbar-policy:always-off;
+        content-height:max(95 * T.u,self.visible-height);
+        content-width:self.visible-width;
+        area := Rectangle {
+            width:min(T.limit,root.width - 7 * T.u);
+            x:(root.width - self.width)/2;y:3 * T.u;
+            height:max(89 * T.u,root.height - 6 * T.u);
+            VerticalLayout {
+                spacing:2 * T.u;
+                HorizontalLayout {
+                    height:4 * T.u;
+                    Title {text:"Activity";font-size:T.heading;horizontal-stretch:1;}
+                    Label {text:"Last 365 days";color:T.muted;}
+                }
+                Panel {
+                    height:31 * T.u;
+                    grid := Rectangle {
+                        x:7 * T.u;width:parent.width - 10 * T.u;
+                        y:6 * T.u;height:18 * T.u;
+                        private property <length> dx: self.width / 53;
+                        private property <length> dy: self.height / 7;
+                        for name[j] in ["Mon","","Wed","","Fri","","Sun"]: Label {
+                            text:name;color:T.muted;font-size:T.caption;
+                            x:-5 * T.u;y:j*grid.dy;height:grid.dy;
+                        }
+                        for cell[i] in root.cells: Rectangle {
+                            x:cell.week * grid.dx; y:cell.weekday * grid.dy;
+                            width:grid.dx;height:grid.dy;
+                            if cell.month!="": Label {
+                                y:-parent.y - 3 * T.u; x:0px; width:5 * T.u;height:2 * T.u;
+                                text:cell.month;color:T.muted;font-size:T.caption;
+                            }
+                            Rectangle {
+                                width:min(parent.width,parent.height) - 2 * T.hair;height:self.width;
+                                border-radius:self.width * 0.23;
+                                background:cell.level<0 ? transparent : cell.level==0 ? T.border : T.accent.transparentize(1 - cell.level * 0.25);
+                                border-width:calendar-hit.has-hover || root.day==i ? 2 * T.hair : T.hair;
+                                border-color:calendar-hit.has-hover || root.day==i ? T.ink : cell.level<0 ? T.border : transparent;
+                            }
+                            calendar-hit := TouchArea {
+                                mouse-cursor:pointer;
+                                changed has-hover=>{if self.has-hover {root.hover=i;}else if root.hover==i {root.hover=-1;}}
+                                clicked=>{root.choose(i);}
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        x:2 * T.u;y:parent.height - 5 * T.u;width:parent.width - 4 * T.u;
+                        height:3 * T.u;spacing:T.u;
+                        Label {text:root.hover>=0 && root.hover<root.cells.length ? root.cells[root.hover].description : "Select a day to inspect screen time";horizontal-stretch:1;}
+                        Label {text:"Less";color:T.muted;}
+                        for i in 5: Rectangle {
+                            width:1.5 * T.u;
+                            Rectangle {height:parent.width;y:(parent.height - self.height)/2;border-radius:T.u/3;background:i==0?T.border:T.accent.transparentize(1 - i*0.25);}
+                        }
+                        Label {text:"More";color:T.muted;}
+                    }
+                }
+                HorizontalLayout {
+                    height:5 * T.u;spacing:T.u;
+                    Title {text:"Timeline";}
+                    Label {text:root.busy?"Loading…":root.total+"   ·   "+(root.coarse?"Hourly totals":"10-minute totals");color:T.muted;horizontal-stretch:1;}
+                    Btn {width:4 * T.u;icon:"M15 5L8 12L15 19";disabled:root.day==0;clicked=>{root.choose(root.day - 1);}}
+                    Label {text:root.title;horizontal-alignment:center;width:19 * T.u;}
+                    Btn {width:4 * T.u;icon:"M9 5L16 12L9 19";disabled:root.day==364;clicked=>{root.choose(root.day+1);}}
+                    Btn {label:"Today";disabled:root.day==364;outline:true;clicked=>{root.choose(364);}}
+                }
+                HorizontalLayout {
+                    height:3 * T.u;spacing:1.5 * T.u;alignment:start;
+                    for state[i] in ["Focused","Visible","Hidden","Background"]: HorizontalLayout {
+                        spacing:T.u;
+                        Rectangle {width:T.u;Rectangle {y:T.u;height:T.u;border-radius:T.u/2;background:root.colors[i];}}
+                        Label {text:state;color:T.muted;}
+                    }
+                }
+                Panel {
+                    vertical-stretch:1;
+                    if root.lanes.length==0 || root.problem: Label {
+                        text:root.problem?"Unable to load activity. Choose a date to retry.":root.busy?"Loading activity…":"No observations. Choose another day above.";
+                        horizontal-alignment:center;
+                    }
+                    if root.lanes.length>0 && !root.problem: VerticalLayout {
+                        padding:2 * T.u;
+                        HorizontalLayout {
+                            height:3 * T.u;
+                            Label {width:root.name-w;text:"Application";color:T.muted;}
+                            Rectangle {
+                                horizontal-stretch:1;
+                                for hour[i] in root.hours: Label {
+                                    visible:mod(i,4)==0;x:parent.width*i/root.hours.length;
+                                    width:5 * T.u;text:hour;color:T.muted;font-size:T.caption;
+                                }
+                            }
+                            Label {width:root.time-w;text:"Focus";horizontal-alignment:right;color:T.muted;}
+                        }
+                        ListView {
+                            for lane[row-index] in root.lanes: Rectangle {
+                                height:5 * T.u;
+                                HorizontalLayout {
+                                    Label {width:root.name-w;text:lane.app;overflow:elide;}
+                                    Rectangle {
+                                        horizontal-stretch:1;
+                                        Rectangle {
+                                            height:2.5 * T.u;y:(parent.height - self.height)/2;
+                                            background:hit.has-hover ? T.hover : T.bg;
+                                            for path[j] in lane.paths: Path {
+                                                width:parent.width;height:parent.height;
+                                                commands:path;viewbox-width:max(1,root.minutes);viewbox-height:100;
+                                                fit:fill;fill:root.colors[j];
+                                            }
+                                        }
+                                        hit := TouchArea {
+                                            private property <int> column:clamp(floor(self.mouse-x/self.width*lane.tips.length),0,lane.tips.length - 1);
+                                            changed column => { if self.has-hover {root.slot=self.column;} }
+                                            changed has-hover=>{
+                                                if self.has-hover {root.hovered-lane=row-index;root.slot=self.column;}
+                                                else if root.hovered-lane==row-index {root.hovered-lane=-1;}
+                                            }
+                                        }
+                                    }
+                                    Label {text:lane.time;width:root.time-w;horizontal-alignment:right;}
+                                }
+                            }
+                        }
+                        Label {text:root.tip==""?"Hover a lane for state totals. Empty space means no recorded time.":root.tip;
+                            color:T.muted;height:4 * T.u;font-size:T.caption;}
+                    }
+                }
+            }
+        }
+    }
+}
