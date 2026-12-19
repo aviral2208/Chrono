@@ -4252,6 +4252,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "i-slint-core",
  "screentime-analytics",
  "screentime-core",
  "screentime-storage",
@@ -4573,6 +4574,7 @@ dependencies = [
  "const-field-offset",
  "i-slint-backend-linuxkms",
  "i-slint-backend-selector",
+ "i-slint-backend-winit",
  "i-slint-common",
  "i-slint-core",
  "i-slint-core-macros",

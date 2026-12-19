@@ -1,6 +1,7 @@
 //! Chrono desktop overview.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod charts;
+mod motion;
 mod overview;
 mod generated {
     #![allow(missing_docs, clippy::all, clippy::unwrap_used, clippy::expect_used)]
@@ -45,6 +46,7 @@ fn main() -> anyhow::Result<()> {
             .select()?;
     }
     let ui = OverviewWindow::new()?;
+    motion::install(&ui);
     if args.any(|arg| arg == "--light") {
         ui.set_dark(false);
     }

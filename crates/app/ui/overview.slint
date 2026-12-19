@@ -38,6 +38,9 @@ export component OverviewWindow inherits Window {
     in property <bool> problem;
     in property <bool> loading: true;
     callback action(int);
+    in-out property <bool> reduced <=> T.reduce-motion;
+    callback motion-changed(bool);
+    changed reduced => {motion-changed(reduced);}
     private property <bool> rail;
     changed width => { rail = self.width<T.breakpoint; }
     in-out property <bool> dark <=> T.is-dark;
@@ -276,7 +279,7 @@ export component OverviewWindow inherits Window {
                     Title {text:"Appearance";}
                     Btn {label:"Light    L";active:!T.is-dark;clicked=>{T.is-dark=false;root.menu=false;}}
                     Btn {label:"Dark    D";active:T.is-dark;clicked=>{T.is-dark=true;root.menu=false;}}
-                    Btn {label:"Reduce motion";active:T.reduce-motion;clicked=>{T.reduce-motion=!T.reduce-motion;}}
+                    Btn {label:T.reduce-motion?"Chrono animations   ·   Off":"Chrono animations   ·   On";active:!T.reduce-motion;clicked=>{T.reduce-motion=!T.reduce-motion;}}
                 }
             }
         }

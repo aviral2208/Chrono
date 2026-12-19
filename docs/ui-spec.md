@@ -41,8 +41,10 @@ during hover. Fade hints over 120 ms and ease controls and rows over 160 ms.
 On period changes, retain the previous snapshot until the new one arrives,
 then fade and shift the result by 8 px over 200 ms. Earlier and later ranges
 move in opposite directions. Changes in granularity enter vertically.
-Chrono skips transitions if Reduce motion is selected in Appearance or if
-Windows Animation effects is off. The application never changes the OS setting.
+Chrono animations default to on independently of Windows. Appearance can
+disable them for this session. The application never changes OS settings.
+Slint 1.19.1 resets its motion preference on activation. Recheck the pinned
+context adapter and Winit focus hook on Slint upgrades.
 
 Components include NavItem, Button, segmented toolbar, KPI strip, Sparkline,
 Bucket, Legend, AppRow, Resource, Highlights, Tooltip, Skeleton and Toast.
