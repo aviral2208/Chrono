@@ -297,3 +297,42 @@ sampler about 0.7 s after launch. Thirty two-second intervals over 60.014 s on
 Private bytes increased 0.19 MiB. Peaks were 349 handles and six threads.
 This short startup observation excludes process creation and does not establish
 the sustained budgets.
+
+## G1 · Native dashboard spike
+
+Reproduce with a fresh isolated filename. The spike deliberately requires
+--db and shows the local Monday week of 14–20 December 2026. It reads once,
+with no refresh timers. Friday has no synthetic observations and Sunday
+is outside the seed. Neither gap indicates a drawing failure.
+
+```powershell
+cargo build --release -p screentime-cli -p screentime-app
+New-Item -ItemType Directory -Force .scratch
+target/release/screentime-cli.exe seed-demo --db .scratch/g1.db --days 40 --seed 42 --at 2026-12-20T00:00:00+05:30
+target/release/screentime-app.exe --db .scratch/g1.db
+```
+
+Windows release, Slint 1.19.1, 1152 × 752 logical (1440 × 940 at 125%).
+Three alternating fresh processes per renderer, normal OS caches. Startup
+is elapsed launch to a visible focused bar sampled in the client area
+at 31.5% width and 80% height (blue minus red above 24, 2 ms requested
+poll interval). This includes presentation and part of the entrance fade.
+It is a proxy for first populated frame, not cold boot or a cache flush.
+Working set is the median of run means over ten 500 ms samples after
+a one-second settle. CPU is process kernel plus user seconds divided by
+elapsed seconds, with one logical core equal to 100%.
+
+| Renderer | Startup ms, in run order | Median ms | Working set MiB | 5 s CPU % by run |
+| --- | --- | ---: | ---: | --- |
+| Winit default (FemtoVG preferred) | 416.2, 341.3, 348.2 | 348.2 | 111.69 | 0, 8.12, 0 |
+| Winit software | 110.8, 76.8, 96.6 | 96.6 | 30.92 | 0, 3.12, 6.87 |
+
+An independent 20 s check after three seconds of settling used explicit
+renderer names. FemtoVG consumed 390.625 ms in 20.084 s (1.94% of a core,
+0.12% of this 16-thread machine). Software consumed 343.75 ms in 20.061 s
+(1.71% of a core, 0.11% machine). Desktop activity was uncontrolled.
+These short runs do not prove zero idle work. Both rendered the chart and
+KPI correctly. Prefer software for startup and working set. Use
+SLINT_BACKEND=winit-femtovg or winit-software to override. Recheck with
+interactive lists, resizing and visible-only refresh before final selection.
+Minimized behaviour with refresh is unverified. No daemon budgets were tested.

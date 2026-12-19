@@ -77,6 +77,12 @@ fn main() -> anyhow::Result<()> {
     let db = args
         .next()
         .ok_or_else(|| anyhow::anyhow!("Missing demo path"))?;
+    if std::env::var_os("SLINT_BACKEND").is_none() {
+        slint::BackendSelector::new()
+            .backend_name("winit".into())
+            .renderer_name("software".into())
+            .select()?;
+    }
     let ui = SpikeWindow::new()?;
     let weak = ui.as_weak();
     let (w, h, d) = (ui.get_plot_w(), ui.get_plot_h(), ui.get_diameter());
