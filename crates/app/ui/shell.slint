@@ -13,14 +13,18 @@ component Item inherits Rectangle {
     HorizontalLayout {
         padding-left: 1.5 * Theme.unit;
         spacing: 1.5 * Theme.unit;
-        Path {
+        Rectangle {
             width: 2.5 * Theme.unit;
-            height: self.width;
-            viewbox-width: 24;
-            viewbox-height: 24;
-            commands: root.icon;
-            stroke: root.selected ? Theme.accent : Theme.muted;
-            stroke-width: 1.6 * Theme.hair;
+            Path {
+                y: (parent.height - self.height) / 2;
+                width: 2.5 * Theme.unit;
+                height: self.width;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: root.icon;
+                stroke: root.selected ? Theme.accent : Theme.muted;
+                stroke-width: 1.6 * Theme.hair;
+            }
         }
         if !root.rail: Text {
             text: root.label;
@@ -40,7 +44,8 @@ export component Shell inherits Window {
     default-font-family: "Inter";
     default-font-size: Theme.body;
     background: Theme.bg;
-    private property <bool> rail: self.width < Theme.breakpoint;
+    private property <bool> rail;
+    changed width => { rail = self.width < Theme.breakpoint; }
     HorizontalLayout {
         Rectangle {
             width: (root.rail ? 9 : 25) * Theme.unit;

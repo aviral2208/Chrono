@@ -4251,6 +4251,10 @@ name = "screentime-app"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "chrono",
+ "screentime-analytics",
+ "screentime-core",
+ "screentime-storage",
  "slint",
  "slint-build",
 ]
