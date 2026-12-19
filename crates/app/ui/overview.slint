@@ -64,11 +64,11 @@ export component OverviewWindow inherits Window {
         ScrollView {
             horizontal-scrollbar-policy: always-off;
             content-width: self.visible-width;
-            content-height: max(self.visible-height,97 * T.u);
+            content-height: max(self.visible-height,90 * T.u);
             content := Rectangle {
                 width: min(T.limit,focus.width - 7 * T.u);
                 x: (focus.width - self.width)/2;
-                height: clamp(root.height - 6 * T.u, 91 * T.u, 110 * T.u);
+                height: clamp(root.height - 6 * T.u, 84 * T.u, 110 * T.u);
                 y: 3 * T.u;
                 toolbar := HorizontalLayout { y:0px;
                     height: 4 * T.u; spacing: T.u;

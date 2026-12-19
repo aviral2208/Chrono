@@ -336,3 +336,25 @@ KPI correctly. Prefer software for startup and working set. Use
 SLINT_BACKEND=winit-femtovg or winit-software to override. Recheck with
 interactive lists, resizing and visible-only refresh before final selection.
 Minimized behaviour with refresh is unverified. No daemon budgets were tested.
+
+## Chrono Overview benchmark gate
+
+Follow the [preview instructions](../README.md#chrono-overview-preview).
+Windows release, Winit software, synthetic week of 14–20 December 2026.
+Set CHRONO_PREVIEW_SIZE to 1280x800 and SLINT_SCALE_FACTOR to 1 for this
+measurement. After a 3 s settle, six working-set samples at roughly 5 s
+intervals were 35,459,072 to 35,463,168 bytes (33.82 MiB). Windows reported
+no increase in process CPU time over 30.087 s. This is below the measurement
+resolution in this run, not a guarantee. The immutable preview has no live
+refresh, and there was no interaction during sampling. No daemon budgets
+were assessed.
+
+The weekly fixture contains 2,389 focused minutes across six observed
+dates. Weighted CPU rounds to 3.2%, memory to 781 MiB and estimated energy
+to 74.10 Wh. Direct Slint input diagnostics exercised keyboard period
+switching, appearance, row activation and state mode. Series order and
+labels supplement colour. The light palette uses darker slate to reduce
+confusion with teal under simulated red-green deficiencies.
+
+At 150% the minimum 900 × 600 logical client requires 1350 × 900 physical
+pixels. Review captures use Slint scaling, not a Windows monitor change.

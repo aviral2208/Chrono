@@ -28,7 +28,7 @@ crates/
   analytics/  Pure calendar series, comparisons, rankings, app detail, heatmaps and timelines
   daemon/     Per-user Windows tray and tracking coordinator
   cli/        `live`, `track`, `report`, `seed-demo` and Windows `cache-icons`
-  app/        Slint spike with synthetic charts
+  app/        Slint Overview preview using a seeded read-only database
   perf/       Standalone synthetic collector workloads and dev-only Criterion benchmarks
 ```
 
@@ -80,6 +80,27 @@ Both `track` and `report` use the same default database. If the local app data d
 Only one `track` process can own a database at a time. It holds an exclusive OS lock on a neighboring file such as `screentime.db.lock`. The empty file stays on disk after exit. Windows releases the lock when the process ends, including after a crash. You can run `report` while tracking.
 
 ---
+
+## Chrono Overview preview
+
+Use a new, isolated demo path. The review clock is fixed at 19 December
+2026, 17:35 UTC+05:30. Run the seed step once.
+
+```powershell
+New-Item -ItemType Directory -Force .scratch
+cargo run --release -p screentime-cli -- seed-demo --db .scratch/chrono-review.db --days 400 --seed 42 --at 2026-12-19T17:35:00+05:30
+cargo run --release -p screentime-app -- --db .scratch/chrono-review.db
+```
+
+Use Ctrl+K then L or D for appearance. Keys 1–5 select hour through year,
+Left and Right move between periods, and T returns to the demo date.
+Focus the chart and press Left or Right to inspect buckets. Daily averages
+include observed zero days and exclude missing days. The optional stack
+counts simultaneous applications separately. The battery estimate is in Wh.
+
+The preview reads on demand and has no live tracking connection. Other
+views and the full command palette are deferred. The existing package,
+executable, storage and Windows startup identifiers remain unchanged.
 
 ## Windows daemon
 

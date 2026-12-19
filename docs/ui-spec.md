@@ -56,6 +56,14 @@ and failure guidance. Keep the chart as the single dominant visual.
 Preserve text editing and local arrow navigation. Settings is reachable by
 Tab and palette. Keep focus visible when virtual rows scroll.
 
+## Overview review build
+
+Run the [synthetic preview](../README.md#chrono-overview-preview). A fixed
+clock and an offline label keep the historical fixture separate from live
+tracking. Settings and Ctrl+K open only the appearance choices. App rows
+select and show their values. Destination links announce the preview scope.
+Live freshness, full app details and palette search remain future work.
+
 ## Data contract and decisions for review
 
 - Use storage's default_db_path unless --db is supplied. Development always
