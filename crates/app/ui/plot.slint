@@ -1,0 +1,68 @@
+import {Theme as T} from "theme.slint";
+import {Label,Title,Btn,Panel} from "shell.slint";
+export struct Bucket { label:string, tip:string, present:bool, today:bool, a:float,b:float,c:float,d:float }
+export component Trend inherits Rectangle {
+    in property <string> path;
+    in property <brush> tone: T.accent;
+    Path { width: parent.width; height: parent.height; viewbox-width: 100; viewbox-height: 30; fit: fill;
+        commands: root.path; stroke: root.tone; stroke-width: 1.7 * T.hair; }
+}
+export component Plot inherits Rectangle {
+    in property <[Bucket]> bars;
+    in property <[string]> ticks;
+    in property <float> ceiling;
+    in property <float> average;
+    in property <string> mean;
+    private property <int> hover: -1;
+    private property <int> index: 0;
+    private property <int> shown: hover>=0 ? hover : key.has-focus ? index : -1;
+    private property <[brush]> colors: [T.accent,T.teal,T.amber,T.slate];
+    private property <length> slot: graph.width / max(1,bars.length);
+    private property <length> bar-w: min(4.5 * T.u, slot * 0.66);
+    graph := Rectangle {
+        x: 6 * T.u; y: T.u; width: parent.width - self.x; height: parent.height - 5 * T.u;
+        border-width: key.has-focus ? T.hair : 0px; border-color: T.accent;
+        for tick[i] in root.ticks: Rectangle {
+            y: parent.height * i / 4; height: T.hair; background: T.border;
+            Label { x: -6 * T.u; y: -T.u; height: 2 * T.u; text: tick; color: T.muted; font-size: T.caption; }
+        }
+        for bar[i] in root.bars: Rectangle {
+            x: root.slot * i; width: root.slot;
+            background: root.shown==i ? T.hover : bar.today ? T.tint : transparent;
+            for v[j] in [bar.a,bar.b,bar.c,bar.d]: Rectangle {
+                x: (parent.width - self.width)/2;
+                width: root.bar-w;
+                height: max(0px,parent.height * v / max(1,root.ceiling) - (j>0 ? T.hair : 0px));
+                y: parent.height * (1 - [bar.a,bar.a+bar.b,bar.a+bar.b+bar.c,bar.a+bar.b+bar.c+bar.d][j] / max(1,root.ceiling));
+                background: root.colors[j];
+                border-top-left-radius: min(T.u/2,self.height/2,self.width/3);
+                border-top-right-radius: self.border-top-left-radius;
+            }
+            if !bar.present: Rectangle { width: root.bar-w; x: (parent.width - self.width)/2; y: parent.height - 2 * T.hair; height: 2 * T.hair; background: T.border; }
+            if bar.present && bar.a+bar.b+bar.c+bar.d==0: Rectangle { width: root.bar-w; x: (parent.width - self.width)/2; y: parent.height - 2 * T.hair; height: 2 * T.hair; background: T.accent; }
+            Label { y: parent.height + T.u; x: (parent.width - self.width)/2; width: 5 * T.u; height: 2 * T.u; horizontal-alignment: center;
+                text: bar.label; color: bar.today ? T.link : T.muted; font-size: T.caption; }
+            hit := TouchArea { changed has-hover => { if self.has-hover { root.hover=i; } else if root.hover==i {root.hover=-1;} } }
+        }
+        if root.average>0: Rectangle {
+            y: parent.height * (1 - root.average); height: T.hair;
+            for n in 40: Rectangle { x: n * parent.width / 40; width: parent.width / 80; background: T.secondary; }
+            Rectangle { width: 11 * T.u; height: 2.5 * T.u; x: parent.width - self.width; y: -self.height/2; background: T.raised; border-radius: T.small;
+                Label { text: root.mean; color: T.ink; font-size: T.caption; horizontal-alignment: center; } }
+        }
+        if root.shown>=0 && root.shown<root.bars.length: Panel {
+            width: 24 * T.u; height: (root.bars[root.shown].present ? 16 : 5) * T.u;
+            background: T.raised;
+            x: max(0px,min(parent.width - self.width,root.shown<root.bars.length/2 ? (root.shown+1)*root.slot : root.shown*root.slot - self.width));
+            Label { x: 1.5 * T.u; text: root.bars[root.shown].tip; color: T.ink; }
+        }
+    }
+    key := FocusScope {
+        changed has-focus => {root.index=0;}
+        key-pressed(e)=>{
+            if e.text==Key.RightArrow {root.index=min(root.index+1,root.bars.length - 1);return accept;}
+            if e.text==Key.LeftArrow {root.index=max(root.index - 1,0);return accept;}
+            return reject;
+        }
+    }
+}

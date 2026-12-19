@@ -1,69 +1,51 @@
-# Stage G · Windows desktop prototype
+# Chrono · Overview benchmark
 
-Plan for review. No schema change, daemon control channel or new usage writer.
+Only Overview is in scope for this gate. Show the other destinations and
+search affordance, reserving their full views, palette and slide-over for
+review approval. Preserve native window chrome and single-writer boundaries.
 
 ## Navigation and wireframes
 
-Use the native title bar. The left sidebar holds Overview, Apps, App Detail
-and Activity in shortcut order, then Settings and data freshness at the foot.
-Detail is a page. Open it from a row or return to the selected app via the
-sidebar. Without a selection, show a prompt to choose an app from Apps.
-Share the period and local calendar anchor across usage views. Today returns
-to the current period. Activity uses its own day picker.
+A 232 px sidebar collapses to 56 below 1000. Open ring and wordmark above
+Search (Ctrl K), Overview, Apps and Activity. Freshness and Settings sit at
+the foot. Theme belongs in Settings and the palette. Center the content at
+a maximum 1248 px. Use scroll when space runs out.
 
-| View | Top to bottom, with adjacent regions separated by a vertical bar |
+| Area | Layout |
 | --- | --- |
-| Overview | Hour / Day / Week / Month / Year · previous / date / next · Today → Screen time / Top app / Avg CPU / Estimated battery → state bars by bucket and legend → app share donut ∣ Top apps |
-| Apps | Period controls → search → sortable Screen time, CPU, Memory, Estimated energy → virtual rows with icon, name and values → select for detail |
-| App Detail | Icon, name, path and period → screen time share and state breakdown → CPU and memory trends with point tooltips → GPU availability → Estimated battery and method popover |
-| Activity | Rolling 365 local dates with month and weekday guides → screen time intensity key → selected day opens Timeline |
-| Timeline | Previous / day picker / next → local time axis → app lanes with state totals per bucket → hover or focus for interval, app, state and duration |
-| Settings | Appearance (System, Light, Dark, reduce motion, Monday/Sunday) → Tracking guidance → Data (path, open folder, CSV/JSON for selected period, hidden apps) → About (version, licences, credits, estimation method) |
+| Toolbar | Overview · Hour through Year · previous / local range / next · Today |
+| Joined strip | Screen time and previous delta with sparkline / Daily average / Top app with icon / Estimated battery |
+| Main | Focused bars with average and optional All states stack ∣ Top apps with icon, thin share bar, duration and percent |
+| Lower | Weighted CPU and memory trends, GPU availability ∣ three factual highlights |
+| Apps (later) | Search and sort virtual rows, open App Detail as a slide-over from any app row |
+| Activity (later) | Rolling year heatmap and day timeline with measured bucket precision |
+| Settings (later) | Appearance, tracking guidance, data and export, About |
 
-The donut shows concentration at a glance while the adjacent list supplies
-exact values. Use accent tones, direct labels and a neutral remainder. Reserve
-state colours for the thin four-state bars alongside icons, names, focused
-duration and percentage. Shares use total focused seconds. No denominator
-means no share. Show neutral previous-period deltas, comparing the current
-leader with its own previous screen time. No percentage against zero.
-State bars sum app-seconds and can exceed elapsed time. Label them accordingly.
-Timeline uses separate state bands within each app lane. Minute and retained
-hour totals cannot establish event order. Mark coarse intervals explicitly.
+Screen time counts focused seconds. Use the same unfiltered denominator for
+shares and the KPI. Exclude future buckets and missing observations from
+the observed average, include genuine zeroes. Show a baseline tick for gaps.
+The series legend filters only the stack. Explain concurrent app-seconds
+beside it. Preserve weighted metrics and break resource lines across gaps.
 
 ## Theme and components
 
-All visual constants live in Theme, including dimensions passed to Rust.
-Use an 8 px grid, 1 px border, 6/10/14 px radii, 16 px card padding and
-24 px page padding. Minimum 900 × 600 logical pixels. Below 1000 collapse
-to a labelled-on-hover icon rail. Wrap four KPIs into two pairs if needed.
-Allow vertical scrolling. One primary chart per region, two chart types at most.
+Inter with tabular figures at 12/13/14/16/20/28, regular and semibold.
+Use 4/8/12/16/24/32 spacing, 24 page inset, 16 panel inset, radii 6/10/14
+and hairline separators. Separate canvas, panel and floating tones in each
+theme. Theme owns colours and sizes. Body contrast target 4.5, graphics 3.
+Reserve violet for focus, active controls and share bars. Teal, amber and
+slate appear in state breakdowns with labelled keys and separated segments.
+Use 160 ms ease-out and zero duration with reduced motion.
 
-| Token | Dark | Light |
-| --- | --- | --- |
-| Canvas / surface / raised | #0E0F13 / #15171C / #1B1E25 | #F5F7FA / #FFFFFF / #EFF2F7 |
-| Border / text / muted | #262A33 / #E7E9EE / #8A91A3 | #DCE0E8 / #161923 / #576176 |
-| Accent and Focused / Visible / Hidden / Background | #998AFF / #41C7B1 / #EDB65A / #8192AA | #6349CF / #087D70 / #995D08 / #566880 |
-
-Start in System with dark fallback. Bundle Inter regular and semibold with
-OFL text. Verify equal-width digits in both renderers. Type sizes are
-12/13/14/16/20/28 px. Use one recolourable monoline SVG family. Pair
-colour with labels and values. Use surface changes and borders for depth.
-Hover, view and chart entry use opacity or position, 120/160/200 ms ease-out,
-zero under reduced motion. No loops, gradients or heavy shadows.
-
-Shared controls include Card, Kpi, Chip, SegmentedControl, Tooltip, Toast,
-EmptyState, Skeleton, AppIcon, CommandPalette, period controls, state legend,
-error banner and shortcut overlay. Provide focus rings, accessible names,
-hover, pressed and disabled styling. Show full clipped text and chart values
-on hover and focus. Use static skeletons during initial load, retain content
-during refresh, distinguish first run from empty dates and show actionable
-missing, busy or unreadable database errors. Toast export outcomes.
-
+Components include NavItem, Button, segmented toolbar, KPI strip, Sparkline,
+Bucket, Legend, AppRow, Resource, Highlights, Tooltip, Skeleton and Toast.
+Use focus rings, keyboard traversal, accessible labels and visible empty
+and failure guidance. Keep the chart as the single dominant visual.
 ## Keyboard
 
 | Keys | Action |
 | --- | --- |
-| Ctrl+1 through Ctrl+4 | Overview, Apps, App Detail, Activity |
+| Ctrl+1 through Ctrl+3 | Overview, Apps, Activity |
 | Ctrl+K | Find views and apps, change period or theme |
 | 1 through 5 | Hour, Day, Week, Month, Year |
 | Left / Right, T | Previous / next period, today |

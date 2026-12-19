@@ -1,0 +1,269 @@
+import {Theme as T} from "theme.slint";
+import {Label,Title,Panel,Btn,Line,Sidebar} from "shell.slint";
+import {Plot,Trend,Bucket} from "plot.slint";
+import {ScrollView} from "std-widgets.slint";
+export struct AppRow { icon:image, initial:string, name:string, time:string, percent:string, fraction:float }
+export struct Summary { coarse:bool,current:bool,dates:string,hours:string,minutes:string,daily:string,observed:string,previous:string,delta:string,change:string,energy:string,cpu:string,ram:string,concentration:string,ceiling:float,average:float,mean:string,peak:string,spark:string,cpu-line:string,ram-line:string }
+component Badge inherits Rectangle {
+    in property <AppRow> app;
+    width: 3 * T.u; height: self.width;
+    border-radius: T.small; background: T.hover;
+    if app.icon.width>0: Image { width:parent.width; height:parent.height; source: root.app.icon; }
+    if app.icon.width==0: Label { text: root.app.initial; horizontal-alignment: center; }
+}
+component Small inherits Label { font-size: T.caption; color: T.muted; }
+component Value inherits Title { font-size: T.number; }
+export component OverviewWindow inherits Window {
+    title: "Chrono"; min-width: T.min-w; min-height: T.min-h;
+    preferred-width: 160 * T.u; preferred-height: 100 * T.u;
+    default-font-family: "Inter"; default-font-size: T.normal; background: T.bg;
+    in property <Summary> summary;
+    in property <[Bucket]> bars;
+    in property <[string]> ticks;
+    in property <[AppRow]> apps;
+    in property <int> period: 2;
+    in property <int> revision;
+    in property <bool> problem;
+    in property <bool> loading: true;
+    callback action(int);
+    private property <bool> rail;
+    changed width => { rail = self.width<T.breakpoint; }
+    in-out property <bool> dark <=> T.is-dark;
+    private property <int> selected: -1;
+    private property <int> hovered-row: -1;
+    private property <string> info;
+    changed revision => { selected=-1; hovered-row=-1; info=""; }
+    changed period => { selected=-1; }
+    private property <bool> menu;
+    forward-focus: focus;
+    changed menu => { if !menu {focus.focus();} }
+    private property <bool> all;
+    private property <[bool]> enabled-states: [true,true,true,true];
+    private property <[brush]> colors: [T.accent,T.teal,T.amber,T.slate];
+    private property <string> toast;
+    private property <bool> compact: content.width<112 * T.u;
+    function notify(msg:string){ toast=msg; timer.restart(); }
+    function update-stack(){ action(10 + (all ? (enabled-states[0]?1:0)+(enabled-states[1]?2:0)+(enabled-states[2]?4:0)+(enabled-states[3]?8:0) : 1)); }
+    timer := Timer { interval: 2200ms; running: false; triggered=>{root.toast="";self.stop();} }
+    sidebar := Sidebar { x:0px; width: (root.rail ? 7 : 29)*T.u; rail: root.rail; menu=>{focus.focus();root.menu=true;} pending=>{root.notify("Overview preview only");} }
+    Line { x: sidebar.width; }
+    focus := FocusScope {
+        x: sidebar.width + T.hair; width: parent.width - self.x;
+        key-pressed(e)=>{
+            if root.menu && e.text.to-lowercase()=="l" {T.is-dark=false;root.menu=false;return accept;}
+            if root.menu && e.text.to-lowercase()=="d" {T.is-dark=true;root.menu=false;return accept;}
+            if e.text==Key.Escape {root.menu=false; root.toast="";root.info="";return accept;}
+            if e.modifiers.control && e.text.to-lowercase()=="k" {root.menu=!root.menu;return accept;}
+            if root.menu || root.info!="" {return reject;}
+            if e.text==Key.LeftArrow {root.action(5);return accept;}
+            if e.text==Key.RightArrow && !root.summary.current {root.action(6);return accept;}
+            if e.text.to-lowercase()=="t" {root.action(7);return accept;}
+            if e.text.to-float()>=1 && e.text.to-float()<=5 {root.action(e.text.to-float()-1);return accept;}
+            return reject;
+        }
+        ScrollView {
+            horizontal-scrollbar-policy: always-off;
+            content-width: self.visible-width;
+            content-height: max(self.visible-height,97 * T.u);
+            content := Rectangle {
+                width: min(T.limit,focus.width - 7 * T.u);
+                x: (focus.width - self.width)/2;
+                height: clamp(root.height - 6 * T.u, 91 * T.u, 110 * T.u);
+                y: 3 * T.u;
+                toolbar := HorizontalLayout { y:0px;
+                    height: 4 * T.u; spacing: T.u;
+                    Title { text:"Overview"; font-size:T.heading; horizontal-stretch:1; }
+                    Panel {
+                        HorizontalLayout {
+                            for name[i] in ["Hour","Day","Week","Month","Year"]: Btn {
+                                label:name; active:root.period==i; clicked=>{root.action(i);}
+                            }
+                        }
+                    }
+                    Btn {width:4 * T.u;icon:"M15 5L8 12L15 19";clicked=>{root.action(5);}}
+                    Label { text:root.summary.dates; horizontal-alignment:center; width: 18 * T.u; color:T.ink; }
+                    Btn {width:4 * T.u;icon:"M9 5L16 12L9 19";disabled:root.summary.current;clicked=>{root.action(6);}}
+                    Btn {label:"Today";outline:true;disabled:root.summary.current;clicked=>{root.action(7);}}
+                }
+                if root.problem || (!root.loading && root.bars.length==0): Panel {
+                    y: 8 * T.u; height: 16 * T.u;
+                    VerticalLayout { padding:2 * T.u;
+                        Title {text:root.problem?"Couldn’t read the database":"No data in this period";}
+                        Label {text:root.problem?"Check the demo path and file access, then retry.":"Choose another period or seed a demo file to get started.";}
+                        Btn { label:root.problem?"Retry":"Today";outline:true;clicked=>{root.action(root.problem?root.period:7);} }
+                    }
+                }
+                if root.loading: VerticalLayout {
+                    y:8 * T.u; spacing:2 * T.u;
+                    for i in 3: Rectangle {height:(i==1?40:16)*T.u;background:T.surface;border-radius:T.medium;}
+                }
+                body := Rectangle {
+                    y: 7 * T.u; height: parent.height - self.y;
+                    visible: !root.problem && root.bars.length>0 && !root.loading;
+                    opacity: self.visible?1:0;
+                    animate opacity {duration:T.ease;easing:ease-out;}
+                    strip := Panel { y:0px;
+                        height:16 * T.u;
+                        HorizontalLayout {
+                            padding:2 * T.u;spacing:2 * T.u;
+                            VerticalLayout {
+                                horizontal-stretch: 12;
+                                Label {text:"Screen time";}
+                                HorizontalLayout {alignment:start;spacing:T.u/2;
+                                    Value {text:root.summary.hours;}
+                                    Label {text:"h";}
+                                    Value {text:root.summary.minutes;}
+                                    Label {text:"m";}
+                                }
+                                HorizontalLayout {
+                                    delta := Btn {width:10 * T.u;label:root.summary.delta; outline:true; clicked=>{root.notify(root.summary.previous);} }
+                                    Rectangle {width:T.u;}
+                                    if !root.compact: Trend {path:root.summary.spark;horizontal-stretch:1;height:3 * T.u;}
+                                }
+                            }
+                            Line {}
+                            VerticalLayout {
+                                horizontal-stretch: 9;
+                                Label {text:root.period==0?"This hour":"Daily average";}
+                                Value {text:root.summary.daily;}
+                                Small {text:root.period==0?"Focused time":root.summary.observed;}
+                            }
+                            Line {}
+                            VerticalLayout {
+                                horizontal-stretch: 14;
+                                Label {text:"Top app";}
+                                HorizontalLayout {spacing:T.u;
+                                    if root.apps.length>0: Rectangle {width:3 * T.u; Badge {app:root.apps[0];y:(parent.height - self.height)/2;} }
+                                    Title {text:root.apps.length>0?root.apps[0].name:"—";overflow:elide;horizontal-stretch:1;}
+                                }
+                                Small {text:root.apps.length>0?root.apps[0].time+"   ·   "+root.apps[0].percent:"No screen time";}
+                            }
+                            Line {}
+                            VerticalLayout {
+                                horizontal-stretch: 10;
+                                Label {text:"Battery";}
+                                HorizontalLayout {alignment:start;spacing:T.u;
+                                    Value {text:root.summary.energy;}
+                                    Small {text:"Wh";}
+                                }
+                                Btn {label:"Estimated  ⓘ";left:true;clicked=>{root.info="Estimated battery use shares discharge by CPU use. A dash means no confirmed estimate.";}}
+                            }
+                        }
+                    }
+                    private property <length> split: self.width * 0.59;
+                    hero := Panel { x:0px;
+                        y:strip.height + 3 * T.u; width:body.split; height:parent.height - self.y - 23 * T.u;
+                        VerticalLayout {padding:2 * T.u;spacing:T.u;
+                            HorizontalLayout {height:4 * T.u;
+                                Title {text:root.all?"App time":"Screen time";horizontal-stretch:1;}
+                                Btn {label:"Focused";active:!root.all;clicked=>{root.all=false;root.update-stack();}}
+                                Btn {label:"All states";active:root.all;clicked=>{root.all=true;root.update-stack();}}
+                            }
+                            if root.all: HorizontalLayout {
+                                height:4 * T.u;alignment:start;
+                                for name[i] in ["Focused","Visible","Hidden","Background"]: Btn {
+                                    label:name; icon:"M3 12H21";tone:T.secondary;
+                                    opacity:root.enabled-states[i]?1:0.6;
+                                    Rectangle {x:T.u;y:parent.height/2 - T.u/2;width:2 * T.u;height:T.u;background:root.enabled-states[i]?root.colors[i]:T.border;border-radius:T.u/4;}
+                                    clicked=>{root.enabled-states[i]=!root.enabled-states[i];if !root.enabled-states[0] && !root.enabled-states[1] && !root.enabled-states[2] && !root.enabled-states[3] {root.enabled-states[i]=true;} root.update-stack();}
+                                }
+                            }
+                            Label {height:2 * T.u;text:root.all?"Overlapping apps can exceed elapsed time.":root.summary.coarse?"Retained hourly total":"Focused time per "+["minute","hour","day","day","month"][root.period];color:T.muted;}
+                            Rectangle {height:T.u;}
+                            Plot {bars:root.bars;ticks:root.ticks;ceiling:root.summary.ceiling;average:root.summary.average;mean:root.summary.mean;vertical-stretch:1;}
+                        }
+                    }
+                    list := Rectangle {
+                        x:body.split + 3 * T.u; width:parent.width - self.x; y:hero.y; height:hero.height;
+                        VerticalLayout {
+                            HorizontalLayout {height:5 * T.u;
+                                Title {text:"Top apps";horizontal-stretch:1;}
+                                Btn {label:"View all  →";tone:T.link;clicked=>{root.notify("Apps opens in the next stage");}}
+                            }
+                            if root.apps.length==0: Label {text:"No focused apps";}
+                            for app[i] in root.apps: Rectangle {
+                                height:min(6 * T.u,(list.height - 5 * T.u)/8);
+                                Btn { changed over => { if self.over {root.hovered-row=i;} else if root.hovered-row==i {root.hovered-row=-1;} } active:root.selected==i; accessible-label:app.name; width:parent.width;height:parent.height;
+                                    clicked=>{root.selected=i;root.notify(app.name+"   ·   "+app.time+"   ·   "+app.percent);}
+                                }
+                                HorizontalLayout {spacing:T.u;padding-left:T.u/2;
+                                    Rectangle {width:3 * T.u;Badge { app:app; y:(parent.height - self.height)/2; }}
+                                    Label {width:root.compact?11 * T.u:16 * T.u; overflow:elide; text:app.name;color:T.ink;}
+                                    Rectangle {horizontal-stretch:1;
+                                        Rectangle { height:T.u/2;y:(parent.height - self.height)/2;background:T.border;border-radius:T.u/4;
+                                            Rectangle {x:0px; width:parent.width * app.fraction;background:T.accent;border-radius:T.u/4;}
+                                        }
+                                    }
+                                    Label {width:7 * T.u;text:app.time;horizontal-alignment:right;color:T.ink;}
+                                    Small {width:6 * T.u;text:app.percent;horizontal-alignment:right;}
+                                }
+                            }
+                            Rectangle {vertical-stretch:1;}
+                        }
+                    }
+                    Rectangle {y:hero.y + hero.height + 3 * T.u; height:T.hair; background:T.border;}
+                    Rectangle {
+                        x:0px; width:body.split; y:hero.y + hero.height + 5 * T.u; height:18 * T.u;
+                        VerticalLayout {spacing:T.u;
+                            Title {text:"Resource usage";height:3 * T.u;}
+                            HorizontalLayout {spacing:2 * T.u;
+                                for name[i] in ["Avg CPU","Avg memory"]: VerticalLayout {
+                                    horizontal-stretch:1;
+                                    Label {text:name;}
+                                    Title {text:i==0?root.summary.cpu:root.summary.ram;font-size:T.heading;}
+                                    Trend {path:i==0?root.summary.cpu-line:root.summary.ram-line; height:5 * T.u; tone:T.slate;}
+                                }
+                                Line {}
+                                VerticalLayout {
+                                    horizontal-stretch:1;
+                                    Label {text:"GPU";}
+                                    Btn {label:"Unavailable  ⓘ";clicked=>{root.info="GPU telemetry is unavailable in this build.";}}
+                                    Rectangle {height:5 * T.u;}
+                                }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        x:list.x;width:list.width;y:hero.y + hero.height + 5 * T.u;height:18 * T.u;
+                        VerticalLayout {
+                            Title {text:"Highlights";height:3 * T.u;}
+                            for text-value in [root.summary.peak,root.summary.change,root.summary.concentration]: Label {text:text-value;}
+                        }
+                    }
+                    if root.compact && root.hovered-row>=0 && root.hovered-row<root.apps.length: Panel {
+                        x:list.x; y:list.y - 4 * T.u; width:list.width; height:4 * T.u; background:T.raised;
+                        Label {text:root.apps[root.hovered-row].name;horizontal-alignment:center;}
+                    }
+                    if delta.over: Panel {x:T.u;y:strip.height;width:29 * T.u;height:4 * T.u;background:T.raised;
+                        Label {text:root.summary.previous;horizontal-alignment:center;}
+                    }
+                }
+            }
+        }
+        if root.info!="": Rectangle {
+            TouchArea { clicked=>{root.info="";} }
+            Panel {x:(parent.width - self.width)/2;y:(parent.height - self.height)/2;
+                width:43 * T.u;height:16 * T.u;background:T.raised;border-radius:T.large;
+                VerticalLayout {padding:2 * T.u;
+                    Label {text:root.info;wrap:word-wrap;}
+                    Btn {label:"Close";clicked=>{root.info="";}}
+                }
+            }
+        }
+        if root.menu: Rectangle {
+            background:T.bg.transparentize(0.4);
+            TouchArea {clicked=>{root.menu=false;}}
+            Panel {width:43 * T.u;height:22 * T.u; y:10 * T.u; x:(parent.width - self.width)/2;background:T.raised;
+                VerticalLayout {padding:2 * T.u;spacing:T.u;
+                    Title {text:"Appearance";}
+                    Btn {label:"Light    L";active:!T.is-dark;clicked=>{T.is-dark=false;root.menu=false;}}
+                    Btn {label:"Dark    D";active:T.is-dark;clicked=>{T.is-dark=true;root.menu=false;}}
+                    Btn {label:"Reduce motion";active:T.reduce-motion;clicked=>{T.reduce-motion=!T.reduce-motion;}}
+                }
+            }
+        }
+        if root.toast!="": Panel { x:2 * T.u;y:parent.height - 8 * T.u;width:parent.width - 4 * T.u;height:6 * T.u;background:T.raised;
+            Label {text:root.toast;horizontal-alignment:center;}
+        }
+    }
+}

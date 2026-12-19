@@ -1,71 +1,31 @@
-//! Native Slint dashboard for an explicitly selected synthetic fixture.
+//! Chrono desktop overview.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod charts;
+mod overview;
 mod generated {
     #![allow(missing_docs, clippy::all, clippy::unwrap_used, clippy::expect_used)]
     slint::include_modules!();
 }
-use chrono::{Local, Utc};
-use generated::{Share, SpikeWindow};
-use screentime_analytics::{rank, Metric, Window};
-use screentime_core::{display_name_from_path, Period, WeekStart};
-use slint::ComponentHandle;
-use std::path::Path;
+use generated::{AppRow, OverviewWindow};
+use overview::Request;
+use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
+use std::{cell::Cell, rc::Rc, sync::mpsc};
 
-struct Dashboard {
-    dates: String,
-    time: String,
-    delta: String,
-    bars: [String; 4],
-    peak: i32,
-    shares: Vec<(String, String, String)>,
-}
-
-fn load(path: &Path, width: f64, height: f64, diameter: f64) -> anyhow::Result<Dashboard> {
-    let reader = screentime_storage::Reader::open(path)?;
-    // Match the fixed seed-demo reference in docs/perf.md.
-    let at = "2026-12-18T12:00:00Z".parse::<chrono::DateTime<Utc>>()?;
-    let week = Window::new(Period::Week, at, WeekStart::Monday);
-    let ranges = week.ranges(&Local)?;
-    let rows = reader.snapshot(ranges.previous.start..ranges.current.end)?;
-    let totals = ranges.compare(&rows);
-    let seconds = totals.current.focused_s;
-    anyhow::ensure!(seconds > 0, "No screen time for the demo week");
-    let delta = totals
-        .change(Metric::Focused)
-        .and_then(|(_, pct)| pct)
-        .map_or_else(|| "—".to_owned(), |p| format!("{p:+.1}% vs previous week"));
-    let points = week.series(&Local, &rows)?;
-    let (bars, peak) = charts::bars(&points, width, height);
-    let current = &rows[rows.partition_point(|r| r.start < ranges.current.start)..];
-    let mut apps: Vec<_> = rank(current, Metric::Focused, usize::MAX)
-        .into_iter()
-        .filter(|(_, v)| *v > 0.)
-        .map(|(id, v)| {
-            (
-                display_name_from_path(Path::new(id.as_str())),
-                v / seconds as f64,
-            )
-        })
-        .collect();
-    if apps.len() > 4 {
-        let rest = apps.drain(3..).map(|(_, v)| v).sum();
-        apps.push(("Other".into(), rest));
+fn patch<T: Clone + PartialEq + 'static>(
+    model: slint::ModelRc<T>,
+    values: &[T],
+    reset: impl FnOnce(slint::ModelRc<T>),
+) {
+    use slint::Model;
+    if model.row_count() != values.len() {
+        reset(Rc::new(slint::VecModel::from(values.to_vec())).into());
+        return;
     }
-    let fractions: Vec<_> = apps.iter().map(|(_, v)| *v).collect();
-    let shares = apps
-        .into_iter()
-        .zip(charts::donut(&fractions, diameter))
-        .map(|((name, v), path)| (name, format!("{:.1}%", 100. * v), path))
-        .collect();
-    Ok(Dashboard {
-        dates: "14 – 20 Dec 2026".into(),
-        time: format!("{}h {:02}m", seconds / 3600, seconds % 3600 / 60),
-        delta,
-        bars,
-        peak: peak as i32,
-        shares,
-    })
+    for (i, value) in values.iter().enumerate() {
+        if model.row_data(i).as_ref() != Some(value) {
+            model.set_row_data(i, value.clone());
+        }
+    }
 }
 
 fn main() -> anyhow::Result<()> {
@@ -74,47 +34,126 @@ fn main() -> anyhow::Result<()> {
         args.next().as_deref() == Some(std::ffi::OsStr::new("--db")),
         "Specify --db <seeded file>"
     );
-    let db = args
-        .next()
-        .ok_or_else(|| anyhow::anyhow!("Missing demo path"))?;
+    let path = std::path::PathBuf::from(
+        args.next()
+            .ok_or_else(|| anyhow::anyhow!("Missing demo path"))?,
+    );
     if std::env::var_os("SLINT_BACKEND").is_none() {
         slint::BackendSelector::new()
             .backend_name("winit".into())
             .renderer_name("software".into())
             .select()?;
     }
-    let ui = SpikeWindow::new()?;
+    let ui = OverviewWindow::new()?;
+    if args.any(|arg| arg == "--light") {
+        ui.set_dark(false);
+    }
+    if let Ok(size) = std::env::var("CHRONO_PREVIEW_SIZE") {
+        if let Some((w, h)) = size.split_once('x') {
+            ui.window()
+                .set_size(slint::PhysicalSize::new(w.parse()?, h.parse()?));
+        }
+    }
+    let today = "2026-12-19T17:35:00+05:30".parse()?;
+    let selection = Rc::new(Cell::new(Request {
+        period: 2,
+        at: today,
+        today,
+        mask: 1,
+        revision: 0,
+    }));
+    let (send, receive) = mpsc::channel::<Request>();
     let weak = ui.as_weak();
-    let (w, h, d) = (ui.get_plot_w(), ui.get_plot_h(), ui.get_diameter());
     std::thread::Builder::new()
-        .name("dashboard".into())
+        .name("overview".into())
         .spawn(move || {
-            let result = load(Path::new(&db), w.into(), h.into(), d.into());
-            let _ = slint::invoke_from_event_loop(move || {
-                let Some(ui) = weak.upgrade() else { return };
-                match result {
-                    Ok(data) => {
-                        ui.set_dates(data.dates.into());
-                        ui.set_time(data.time.into());
-                        ui.set_delta(data.delta.into());
-                        ui.set_peak(data.peak);
-                        ui.set_bars(data.bars.map(Into::into).as_slice().into());
-                        let shares: Vec<_> = data
-                            .shares
-                            .into_iter()
-                            .map(|(name, value, path)| Share {
-                                name: name.into(),
-                                value: value.into(),
-                                path: path.into(),
-                            })
-                            .collect();
-                        ui.set_shares(shares.as_slice().into());
-                        ui.set_ready(true);
+            let mut reader = None;
+            let mut snapshot = overview::Snapshot::default();
+            while let Ok(first) = receive.recv() {
+                let q = receive.try_iter().last().unwrap_or(first);
+                let result = (|| -> anyhow::Result<_> {
+                    if reader.is_none() {
+                        reader = Some(screentime_storage::Reader::open(&path)?);
                     }
-                    Err(e) => ui.set_message(format!("Could not load demo · {e}").into()),
+                    overview::load(
+                        reader
+                            .as_ref()
+                            .ok_or_else(|| anyhow::anyhow!("No reader"))?,
+                        q,
+                        &mut snapshot,
+                    )
+                })();
+                let weak = weak.clone();
+                if slint::invoke_from_event_loop(move || {
+                    let Some(ui) = weak.upgrade() else { return };
+                    if ui.get_revision() != q.revision as i32 {
+                        return;
+                    }
+                    let refresh_apps = ui.get_loading();
+                    ui.set_loading(false);
+                    match result {
+                        Ok(data) => {
+                            ui.set_problem(false);
+                            ui.set_summary(data.summary);
+                            ui.set_period(q.period as i32);
+                            patch(ui.get_bars(), &data.bars, |m| ui.set_bars(m));
+                            let ticks: Vec<slint::SharedString> =
+                                data.ticks.into_iter().map(Into::into).collect();
+                            patch(ui.get_ticks(), &ticks, |m| ui.set_ticks(m));
+                            if !refresh_apps {
+                                return;
+                            }
+                            let apps: Vec<_> = data
+                                .apps
+                                .into_iter()
+                                .map(|a| AppRow {
+                                    icon: a
+                                        .icon
+                                        .map(|bytes| {
+                                            Image::from_rgba8(
+                                                SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
+                                                    &bytes, 32, 32,
+                                                ),
+                                            )
+                                        })
+                                        .unwrap_or_default(),
+                                    initial: a.name.chars().take(1).collect::<String>().into(),
+                                    name: a.name.into(),
+                                    time: a.time.into(),
+                                    fraction: a.fraction,
+                                    percent: format!("{:.1}%", 100. * a.fraction).into(),
+                                })
+                                .collect();
+                            patch(ui.get_apps(), &apps, |m| ui.set_apps(m));
+                        }
+                        Err(_) => ui.set_problem(true),
+                    }
+                })
+                .is_err()
+                {
+                    break;
                 }
-            });
+            }
         })?;
+    let weak = ui.as_weak();
+    send.send(selection.get())?;
+    ui.on_action(move |action| {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut q = selection.get();
+        if q.navigate(action).is_err() {
+            ui.set_problem(true);
+            return;
+        }
+        selection.set(q);
+        ui.set_revision(q.revision as i32);
+        if action < 10 {
+            ui.set_loading(true);
+        }
+        if send.send(q).is_err() {
+            ui.set_problem(true);
+            ui.set_loading(false);
+        }
+    });
     ui.run()?;
     Ok(())
 }
