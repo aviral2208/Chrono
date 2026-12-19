@@ -3,7 +3,7 @@
 
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -12,6 +12,9 @@ use chrono::{DateTime, TimeDelta, Utc};
 /// Injecting `Clock` lets `Collector` run at real 1-second wall-clock intervals in
 /// production while running hundreds of simulated minutes in milliseconds during tests.
 pub trait Clock {
+    /// Monotonic instant used for elapsed time and deadlines.
+    fn monotonic(&self) -> Instant;
+
     /// Returns the current UTC timestamp.
     fn now_utc(&self) -> DateTime<Utc>;
 
@@ -37,6 +40,9 @@ impl SystemClock {
 }
 
 impl Clock for SystemClock {
+    fn monotonic(&self) -> Instant {
+        Instant::now()
+    }
     fn now_utc(&self) -> DateTime<Utc> {
         Utc::now()
     }
@@ -52,14 +58,14 @@ impl Clock for SystemClock {
 /// Deterministic clock for unit tests; `wait_or_stop` advances time instantaneously without sleeping.
 #[derive(Debug, Clone)]
 pub struct FakeClock {
-    now: Arc<Mutex<DateTime<Utc>>>,
+    now: Arc<Mutex<(DateTime<Utc>, Instant)>>,
 }
 
 impl FakeClock {
     /// Creates a [`FakeClock`] initialized to `start_utc`.
     pub fn new(start_utc: DateTime<Utc>) -> Self {
         Self {
-            now: Arc::new(Mutex::new(start_utc)),
+            now: Arc::new(Mutex::new((start_utc, Instant::now()))),
         }
     }
 
@@ -67,7 +73,8 @@ impl FakeClock {
     pub fn advance(&self, duration: Duration) {
         if let Ok(mut guard) = self.now.lock() {
             if let Ok(delta) = TimeDelta::from_std(duration) {
-                *guard += delta;
+                guard.0 += delta;
+                guard.1 += duration;
             }
         }
     }
@@ -75,16 +82,22 @@ impl FakeClock {
     /// Sets the simulated clock to an exact UTC instant.
     pub fn set(&self, instant: DateTime<Utc>) {
         if let Ok(mut guard) = self.now.lock() {
-            *guard = instant;
+            guard.0 = instant;
         }
     }
 }
 
 impl Clock for FakeClock {
+    fn monotonic(&self) -> Instant {
+        self.now
+            .lock()
+            .map(|g| g.1)
+            .unwrap_or_else(|_| Instant::now())
+    }
     fn now_utc(&self) -> DateTime<Utc> {
         self.now
             .lock()
-            .map(|guard| *guard)
+            .map(|guard| guard.0)
             .unwrap_or_else(|_| Utc::now())
     }
 

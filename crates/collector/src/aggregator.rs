@@ -3,13 +3,18 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use screentime_core::{AppId, BatteryInfo, MinuteBucket, ProcStats, UsageState};
 
 /// Accumulates 1-second window states and 3-second resource samples into per-app
 /// [`MinuteBucket`]s, flushing completed buckets whenever a UTC minute boundary is crossed.
 #[derive(Debug, Default)]
 pub struct MinuteAggregator {
+    // Signed subsecond balances preserve both total time and state shares across minutes.
+    balances: HashMap<AppId, [i64; 4]>,
+    // Wait for the next battery observation before finalizing energy across a boundary.
+    discharge_ns: Option<i64>,
+    awaiting_energy: Vec<(MinuteBucket, i64)>,
     current_minute_ts: Option<i64>,
     buckets: HashMap<AppId, MinuteBucket>,
     known_paths: HashMap<AppId, PathBuf>,
@@ -27,9 +32,16 @@ struct AppResourceObservation {
 }
 
 impl MinuteAggregator {
+    /// Number of cached display paths for churn measurements.
+    pub fn cached_paths(&self) -> usize {
+        self.known_paths.len()
+    }
     /// Creates an empty [`MinuteAggregator`].
     pub fn new() -> Self {
         Self {
+            balances: HashMap::new(),
+            discharge_ns: None,
+            awaiting_energy: Vec::new(),
             current_minute_ts: None,
             buckets: HashMap::with_capacity(32),
             known_paths: HashMap::with_capacity(64),
@@ -40,6 +52,9 @@ impl MinuteAggregator {
     /// Registers a representative `exe_path` for `app_id` if not yet cached.
     pub fn remember_path(&mut self, app_id: &AppId, exe_path: &Path) {
         if !self.known_paths.contains_key(app_id) {
+            if self.known_paths.len() >= 1024 {
+                self.known_paths.clear();
+            }
             self.known_paths
                 .insert(app_id.clone(), exe_path.to_path_buf());
         }
@@ -56,35 +71,73 @@ impl MinuteAggregator {
             }
             Some(prev) if minute_ts > prev => {
                 self.current_minute_ts = Some(minute_ts);
-                self.drain_buckets_sorted()
+                let rows = self.drain_buckets_sorted();
+                if let Some(ns) = self.discharge_ns.as_mut() {
+                    let elapsed = std::mem::take(ns);
+                    self.awaiting_energy
+                        .extend(rows.into_iter().map(|b| (b, elapsed)));
+                    Vec::new()
+                } else {
+                    rows
+                }
             }
             Some(_) => Vec::new(),
         }
     }
 
-    /// Records a 1-second classified state snapshot into the active minute buckets,
-    /// returning any buckets completed by crossing into a new minute.
-    pub fn record_window_tick(
+    /// Credits held states over a measured half-open UTC interval, splitting at minute edges.
+    pub fn record_interval(
         &mut self,
-        now_utc: DateTime<Utc>,
+        mut start: DateTime<Utc>,
+        end: DateTime<Utc>,
         states: &HashMap<AppId, UsageState>,
     ) -> Vec<MinuteBucket> {
-        let finished = self.advance_minute_if_needed(now_utc);
-        let minute_ts = self
-            .current_minute_ts
-            .unwrap_or_else(|| floor_to_minute_ts(now_utc));
-
-        for (app_id, &state) in states {
-            let bucket = self.get_or_create_bucket(app_id, minute_ts);
-            match state {
-                UsageState::Focused => bucket.focused_s += 1,
-                UsageState::Visible => bucket.visible_s += 1,
-                UsageState::Hidden => bucket.hidden_s += 1,
-                UsageState::Background => bucket.background_s += 1,
+        let mut finished = self.advance_minute_if_needed(start);
+        while start < end {
+            let minute = floor_to_minute_ts(start);
+            let boundary = start + TimeDelta::seconds(minute + 60 - start.timestamp())
+                - TimeDelta::nanoseconds(i64::from(start.timestamp_subsec_nanos()));
+            let until = end.min(boundary);
+            let nanos = (until - start).num_nanoseconds().unwrap_or_default();
+            if let Some(ns) = &mut self.discharge_ns {
+                *ns += nanos;
             }
+            for (id, state) in states {
+                let balance = self.balances.entry(id.clone()).or_default();
+                balance[*state as usize] += nanos;
+                let mut seconds = [0u32; 4];
+                // Award each complete second to the state with the most uncredited time.
+                while balance.iter().sum::<i64>() >= 1_000_000_000 {
+                    let mut best = 0;
+                    for i in 1..4 {
+                        if balance[i] > balance[best] {
+                            best = i;
+                        }
+                    }
+                    balance[best] -= 1_000_000_000;
+                    seconds[best] += 1;
+                }
+                let b = self.get_or_create_bucket(id, minute);
+                b.focused_s += seconds[UsageState::Focused as usize];
+                b.visible_s += seconds[UsageState::Visible as usize];
+                b.hidden_s += seconds[UsageState::Hidden as usize];
+                b.background_s += seconds[UsageState::Background as usize];
+            }
+            finished.extend(self.advance_minute_if_needed(until));
+            start = until;
         }
-
         finished
+    }
+
+    /// Registers current window owners for resource eligibility without crediting time.
+    pub(crate) fn observe_windows(
+        &mut self,
+        now: DateTime<Utc>,
+        states: &HashMap<AppId, UsageState>,
+    ) {
+        for id in states.keys() {
+            self.get_or_create_bucket(id, floor_to_minute_ts(now));
+        }
     }
 
     /// Records a resource sample (typically taken every 3 seconds), accumulating sums and
@@ -98,10 +151,9 @@ impl MinuteAggregator {
         now_utc: DateTime<Utc>,
         procs: &[ProcStats],
         battery: Option<&BatteryInfo>,
-        interval_secs: f64,
         track_background: bool,
     ) -> Vec<MinuteBucket> {
-        let finished = self.advance_minute_if_needed(now_utc);
+        let mut finished = self.advance_minute_if_needed(now_utc);
         let minute_ts = self
             .current_minute_ts
             .unwrap_or_else(|| floor_to_minute_ts(now_utc));
@@ -135,21 +187,29 @@ impl MinuteAggregator {
         // Battery estimate: only attribute energy while actively discharging on battery.
         // Formula (ESTIMATE):
         //   app_energy_mwh = discharge_rate_mw * (interval_secs / 3600) * (app_cpu / total_cpu)
-        let discharging_interval_mwh = match battery {
-            Some(bat) if !bat.is_charging => bat
-                .discharge_rate_mw
-                .filter(|&mw| mw > 0.0)
-                .map(|mw| f64::from(mw) * (interval_secs.max(0.0) / 3600.0)),
-            _ => None,
+        let rate = battery
+            .filter(|b| !b.is_charging)
+            .and_then(|b| b.discharge_rate_mw)
+            .filter(|mw| *mw > 0.0);
+        let energy = |ns: i64, cpu: f64| {
+            if total_cpu_all_apps <= 0.0 {
+                return 0.0;
+            }
+            f64::from(rate.unwrap_or_default())
+                * (ns as f64 / 3_600_000_000_000.0)
+                * (cpu / total_cpu_all_apps)
         };
+        for (mut row, ns) in self.awaiting_energy.drain(..) {
+            if let Some(obs) = self.proc_rollup_scratch.get(&row.app_id) {
+                row.energy_est_mwh += energy(ns, obs.cpu_sum);
+            }
+            finished.push(row);
+        }
+        let elapsed = self.discharge_ns.unwrap_or_default();
+        self.discharge_ns = rate.map(|_| 0);
 
         // Drain scratch entries into buckets while keeping allocated capacity on the map.
         for (app_id, obs) in self.proc_rollup_scratch.drain() {
-            if !self.known_paths.contains_key(&app_id) {
-                self.known_paths
-                    .insert(app_id.clone(), obs.exe_path.clone());
-            }
-
             // When background process tracking is disabled, only attach resource telemetry
             // to apps that actually had window activity in the current minute.
             if !track_background && !self.buckets.contains_key(&app_id) {
@@ -170,19 +230,23 @@ impl MinuteAggregator {
                 bucket.gpu_n += 1;
             }
 
-            if let Some(total_mwh) = discharging_interval_mwh {
-                if total_cpu_all_apps > 0.0 && obs.cpu_sum > 0.0 {
-                    bucket.energy_est_mwh += total_mwh * (obs.cpu_sum / total_cpu_all_apps);
-                }
-            }
+            bucket.energy_est_mwh += energy(elapsed, obs.cpu_sum);
         }
 
         finished
     }
 
+    /// Ends a discharge sequence without estimating energy across a missing observation.
+    pub(crate) fn reset_energy(&mut self) -> Vec<MinuteBucket> {
+        self.discharge_ns = None;
+        self.awaiting_energy.drain(..).map(|(b, _)| b).collect()
+    }
+
     /// Drains all currently buffered buckets (used during graceful shutdown).
     pub fn drain_all(&mut self) -> Vec<MinuteBucket> {
-        self.drain_buckets_sorted()
+        let mut rows = self.reset_energy();
+        rows.extend(self.drain_buckets_sorted());
+        rows
     }
 
     fn get_or_create_bucket(&mut self, app_id: &AppId, minute_ts: i64) -> &mut MinuteBucket {
@@ -204,7 +268,17 @@ impl MinuteAggregator {
     }
 
     fn drain_buckets_sorted(&mut self) -> Vec<MinuteBucket> {
-        let mut out: Vec<MinuteBucket> = self.buckets.drain().map(|(_, b)| b).collect();
+        self.balances.retain(|_, balance| *balance != [0; 4]);
+        let mut out: Vec<MinuteBucket> = self
+            .buckets
+            .drain()
+            .map(|(_, b)| b)
+            .filter(|b| {
+                b.focused_s + b.visible_s + b.hidden_s + b.background_s > 0
+                    || b.cpu_n > 0
+                    || b.energy_est_mwh > 0.0
+            })
+            .collect();
         out.sort_by(|a, b| a.app_id.cmp(&b.app_id));
         out
     }
@@ -253,16 +327,11 @@ mod tests {
         let mut states = HashMap::new();
         states.insert(editor.clone(), UsageState::Focused);
 
-        // 23:59:58 and 23:59:59 stay in minute 23:59:00
-        assert!(agg
-            .record_window_tick(utc(2026, 12, 31, 23, 59, 58), &states)
-            .is_empty());
-        assert!(agg
-            .record_window_tick(utc(2026, 12, 31, 23, 59, 59), &states)
-            .is_empty());
-
-        // Crossing into 00:00:00 flushes the 23:59:00 bucket
-        let flushed = agg.record_window_tick(utc(2027, 1, 1, 0, 0, 0), &states);
+        let flushed = agg.record_interval(
+            utc(2026, 12, 31, 23, 59, 58),
+            utc(2027, 1, 1, 0, 0, 1),
+            &states,
+        );
         assert_eq!(flushed.len(), 1);
         assert_eq!(
             flushed[0].minute_ts,
@@ -287,7 +356,7 @@ mod tests {
         let mut states = HashMap::new();
         states.insert(chrome.clone(), UsageState::Focused);
         states.insert(editor.clone(), UsageState::Visible);
-        agg.record_window_tick(t, &states);
+        agg.observe_windows(t, &states);
 
         let procs = vec![
             ProcStats {
@@ -319,7 +388,10 @@ mod tests {
             is_charging: false,
             discharge_rate_mw: Some(12_000.0),
         };
-        agg.record_resource_sample(t, &procs, Some(&discharging), 3.0, false);
+        agg.record_resource_sample(t, &procs, Some(&discharging), false);
+        let end = t + TimeDelta::seconds(3);
+        agg.record_interval(t, end, &states);
+        agg.record_resource_sample(end, &procs, Some(&discharging), false);
 
         // On AC: should add CPU/mem sums/counts, but ZERO estimated energy
         let charging = BatteryInfo {
@@ -327,21 +399,21 @@ mod tests {
             is_charging: true,
             discharge_rate_mw: Some(12_000.0),
         };
-        agg.record_resource_sample(t, &procs, Some(&charging), 3.0, false);
+        agg.record_resource_sample(end, &procs, Some(&charging), false);
 
         let buckets = agg.drain_all();
         let chrome_b = buckets.iter().find(|b| b.app_id == chrome).unwrap();
         let editor_b = buckets.iter().find(|b| b.app_id == editor).unwrap();
 
-        // Chrome summed 30% CPU twice -> cpu_sum = 60.0, cpu_n = 2 (avg = 30.0%)
-        assert!((chrome_b.cpu_sum - 60.0).abs() < 1e-6);
-        assert_eq!(chrome_b.cpu_n, 2);
-        assert_eq!(chrome_b.mem_sum, 1_000_000_000);
-        assert_eq!(chrome_b.mem_n, 2);
+        // Chrome summed 30% CPU three times -> cpu_sum = 90.0, cpu_n = 3 (avg = 30.0%)
+        assert!((chrome_b.cpu_sum - 90.0).abs() < 1e-6);
+        assert_eq!(chrome_b.cpu_n, 3);
+        assert_eq!(chrome_b.mem_sum, 1_500_000_000);
+        assert_eq!(chrome_b.mem_n, 3);
         assert!((chrome_b.energy_est_mwh - 7.5).abs() < 1e-6);
 
-        assert!((editor_b.cpu_sum - 20.0).abs() < 1e-6);
-        assert_eq!(editor_b.cpu_n, 2);
+        assert!((editor_b.cpu_sum - 30.0).abs() < 1e-6);
+        assert_eq!(editor_b.cpu_n, 3);
         assert!((editor_b.energy_est_mwh - 2.5).abs() < 1e-6);
     }
 }

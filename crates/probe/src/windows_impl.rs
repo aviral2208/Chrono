@@ -41,6 +41,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, WS_EX_TOOLWINDOW,
 };
 
+use crate::frame::FrameChild;
 use crate::gpu::StubGpuProbe;
 use crate::traits::{GpuProbe, ProbeError, ResourceProbe, WindowProbe};
 
@@ -164,6 +165,39 @@ impl WindowProbe for WindowsWindowProbe {
         }
     }
 
+    fn tool_owner(&self, expected: Hwnd) -> Option<PathBuf> {
+        // SAFETY: GetForegroundWindow takes no arguments. Use the live handle, since
+        // focus may have changed while process statistics were being sampled.
+        let hwnd = unsafe { GetForegroundWindow() };
+        if hwnd.is_invalid() || Hwnd(hwnd.0 as usize as u64) != expected {
+            return None;
+        }
+        // SAFETY: These APIs accept the foreground HWND and have no output pointers.
+        let eligible = unsafe {
+            GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0
+                && IsWindowVisible(hwnd).as_bool()
+                && !IsIconic(hwnd).as_bool()
+        };
+        if !eligible
+            || query_is_cloaked(hwnd)
+            || class_matches(hwnd, b"tooltips_class32")
+            || query_window_rect(hwnd, false)?.is_empty()
+        {
+            return None;
+        }
+        let mut pid = 0;
+        // SAFETY: pid is writable for the synchronous call.
+        unsafe {
+            let _ = GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        }
+        if pid == 0 {
+            return None;
+        }
+        let mut scratch = self.scratch.lock().ok()?;
+        let (_, path) = resolve_window_process(hwnd, pid, &mut scratch)?;
+        Some(path)
+    }
+
     fn idle_time(&self) -> Result<Duration, ProbeError> {
         let mut info = LASTINPUTINFO {
             cbSize: size_of::<LASTINPUTINFO>() as u32,
@@ -209,14 +243,8 @@ unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL 
     }
 
     // Filter out tooltips using a small stack buffer (no heap allocation).
-    let mut class_buf = [0u16; 64];
-    // SAFETY: `class_buf` is valid for writes of up to 64 `u16`s.
-    let class_len = unsafe { GetClassNameW(hwnd, &mut class_buf) };
-    if class_len > 0 {
-        let len = (class_len as usize).min(class_buf.len());
-        if is_ascii_eq_ignore_case(&class_buf[..len], b"tooltips_class32") {
-            return BOOL(1);
-        }
+    if class_matches(hwnd, b"tooltips_class32") {
+        return BOOL(1);
     }
 
     // SAFETY: `IsIconic` and `IsZoomed` take a valid `HWND` and return `BOOL`.
@@ -270,6 +298,13 @@ unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL 
     });
 
     BOOL(1)
+}
+
+fn class_matches(hwnd: HWND, expected: &[u8]) -> bool {
+    let mut buf = [0u16; 64];
+    // SAFETY: The binding receives a writable slice and passes its length to Win32.
+    let len = unsafe { GetClassNameW(hwnd, &mut buf) };
+    len > 0 && is_ascii_eq_ignore_case(&buf[..(len as usize).min(buf.len())], expected)
 }
 
 fn query_window_rect(hwnd: HWND, is_minimized: bool) -> Option<Rect> {
@@ -343,10 +378,12 @@ fn resolve_window_process(
 ) -> Option<(u32, PathBuf)> {
     let host_exe = resolve_pid_exe(host_pid, scratch)?;
     if is_file_name_eq(&host_exe, "applicationframehost.exe") {
-        if let Some(child_pid) = find_uwp_child_pid(hwnd, host_pid) {
-            if let Some(child_exe) = resolve_pid_exe(child_pid, scratch) {
-                return Some((child_pid, child_exe));
-            }
+        if let Some(child) =
+            crate::frame::resolve_child(host_pid, uwp_children(hwnd, host_pid), |pid| {
+                resolve_pid_exe(pid, scratch)
+            })
+        {
+            return Some(child);
         }
         trace!(
             host_pid,
@@ -356,10 +393,11 @@ fn resolve_window_process(
     Some((host_pid, host_exe))
 }
 
-fn find_uwp_child_pid(parent: HWND, host_pid: u32) -> Option<u32> {
+fn uwp_children(parent: HWND, host_pid: u32) -> Vec<FrameChild> {
     struct ChildSearch {
         host_pid: u32,
-        found_pid: Option<u32>,
+        frame: RECT,
+        children: Vec<FrameChild>,
     }
 
     unsafe extern "system" fn child_proc(child: HWND, lparam: LPARAM) -> BOOL {
@@ -371,15 +409,42 @@ fn find_uwp_child_pid(parent: HWND, host_pid: u32) -> Option<u32> {
             let _ = GetWindowThreadProcessId(child, Some(&mut child_pid));
         }
         if child_pid != 0 && child_pid != search.host_pid {
-            search.found_pid = Some(child_pid);
-            return BOOL(0); // Stop enumerating immediately on first match.
+            let mut rect = RECT::default();
+            // SAFETY: EnumChildWindows supplies the HWND and rect is a writable stack RECT.
+            let visible = unsafe {
+                IsWindowVisible(child).as_bool() && GetWindowRect(child, &mut rect).is_ok()
+            };
+            if visible {
+                let frame = search.frame;
+                let width = rect
+                    .right
+                    .min(frame.right)
+                    .saturating_sub(rect.left.max(frame.left))
+                    .max(0);
+                let height = rect
+                    .bottom
+                    .min(frame.bottom)
+                    .saturating_sub(rect.top.max(frame.top))
+                    .max(0);
+                search.children.push(FrameChild {
+                    pid: child_pid,
+                    visible_area: width as u64 * height as u64,
+                });
+            }
         }
         BOOL(1)
     }
 
+    // Use the same coordinate system for both sides of the intersection.
+    let mut frame = RECT::default();
+    // SAFETY: parent is the enumerated top-level HWND and frame is writable.
+    if unsafe { GetWindowRect(parent, &mut frame) }.is_err() {
+        return Vec::new();
+    }
     let mut search = ChildSearch {
         host_pid,
-        found_pid: None,
+        frame,
+        children: Vec::new(),
     };
 
     // SAFETY: `search` lives on the stack across the synchronous `EnumChildWindows` call.
@@ -391,7 +456,7 @@ fn find_uwp_child_pid(parent: HWND, host_pid: u32) -> Option<u32> {
         );
     }
 
-    search.found_pid
+    search.children
 }
 
 fn resolve_pid_exe(pid: u32, scratch: &mut WindowProbeScratch) -> Option<PathBuf> {

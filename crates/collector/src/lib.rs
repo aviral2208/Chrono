@@ -3,6 +3,7 @@
 pub mod aggregator;
 pub mod clock;
 pub mod runner;
+pub mod sink;
 
 pub use aggregator::{floor_to_minute_ts, MinuteAggregator};
 pub use clock::{Clock, FakeClock, SystemClock};

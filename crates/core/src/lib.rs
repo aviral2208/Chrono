@@ -6,6 +6,10 @@
 pub mod classify;
 pub mod model;
 pub mod period;
+pub mod usage;
+
+/// Top-down 32 by 32 pixels in straight-alpha RGBA byte order.
+pub type AppIcon = [u8; 32 * 32 * 4];
 
 pub use classify::classify;
 pub use model::{

@@ -6,7 +6,7 @@ use anyhow::Result;
 use chrono::{Local, Utc};
 use comfy_table::{presets::UTF8_FULL, Cell, CellAlignment, ContentArrangement, Table};
 use screentime_core::{Period, WeekStart};
-use screentime_storage::{AppUsageSummary, Storage};
+use screentime_storage::{AppUsageSummary, QueryGranularity, Reader};
 
 /// Queries `db_path` for `period` and prints a formatted summary table to stdout.
 pub fn run_report(
@@ -15,10 +15,15 @@ pub fn run_report(
     top: Option<usize>,
     week_start: WeekStart,
 ) -> Result<()> {
-    let mut storage = Storage::open(db_path)?;
+    let storage = Reader::open(db_path)?;
     let now_utc = Utc::now();
     let (start_utc, end_utc) = period.bounds_in_tz(&Local, now_utc, week_start)?;
-    let rows = storage.query_period(&Local, period, now_utc, week_start, top)?;
+    let rows = storage.query_range(
+        QueryGranularity::Fresh,
+        start_utc.timestamp(),
+        end_utc.timestamp(),
+        top,
+    )?;
 
     let start_local = start_utc.with_timezone(&Local).format("%Y-%m-%d %H:%M");
     let end_local = end_utc.with_timezone(&Local).format("%Y-%m-%d %H:%M");

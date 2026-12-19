@@ -86,7 +86,57 @@ pub fn configure_and_migrate(conn: &mut Connection) -> Result<(), StorageError> 
         ",
     )?;
 
-    let migrations = Migrations::new(vec![M::up(INITIAL_SCHEMA_SQL)]);
+    let migrations = Migrations::new(vec![M::up(INITIAL_SCHEMA_SQL),
+        M::up("ALTER TABLE apps ADD COLUMN icon_rgba BLOB CHECK(icon_rgba IS NULL OR (typeof(icon_rgba)='blob' AND length(icon_rgba)=4096));"),
+        M::up("CREATE TABLE pending_rollup(minute_ts INTEGER PRIMARY KEY);
+               INSERT INTO pending_rollup SELECT DISTINCT minute_ts FROM usage_minute;"),
+        M::up("ALTER TABLE apps ADD COLUMN icon_checked INTEGER NOT NULL DEFAULT 0;
+               ALTER TABLE apps ADD COLUMN icon_modified INTEGER;
+               CREATE INDEX app_icon_due ON apps(icon_checked);")]);
     migrations.to_latest(conn)?;
     Ok(())
+}
+
+#[test]
+fn v1_upgrade_preserves_usage_and_adds_nullable_icon() {
+    let mut db = Connection::open_in_memory().unwrap();
+    Migrations::new(vec![M::up(INITIAL_SCHEMA_SQL)])
+        .to_latest(&mut db)
+        .unwrap();
+    db.execute_batch(
+        "INSERT INTO apps (exe_path,display_name) VALUES ('a','a');
+ INSERT INTO usage_minute VALUES(1,0,55,0,0,0,0,0,0,0,0,0,0);",
+    )
+    .unwrap();
+    configure_and_migrate(&mut db).unwrap();
+    configure_and_migrate(&mut db).unwrap();
+    assert_eq!(
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        4
+    );
+    assert_eq!(
+        db.query_row("SELECT icon_checked,icon_modified FROM apps", [], |r| Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, Option<i64>>(1)?
+        )))
+        .unwrap(),
+        (0, None)
+    );
+    assert_eq!(
+        db.query_row("SELECT minute_ts FROM pending_rollup", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        db.query_row(
+            "SELECT focused_s, icon_rgba FROM apps JOIN usage_minute ON app_id=id",
+            [],
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<Vec<u8>>>(1)?))
+        )
+        .unwrap(),
+        (55, None)
+    );
+    assert!(db.execute("UPDATE apps SET icon_rgba=x'00'", []).is_err());
 }

@@ -14,3 +14,7 @@ screentime-core = { path = "../core" }
 screentime-probe = { path = "../probe" }
 thiserror = "2.0.21"
 tracing = "0.1.44"
+screentime-storage = { path = "../storage" }
+
+[dev-dependencies]
+rusqlite = "0.43"

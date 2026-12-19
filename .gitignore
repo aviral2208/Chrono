@@ -8,6 +8,13 @@ target/
 *.db
 *.db-wal
 *.db-shm
+*.db.lock
+
+# Local measurement data can contain process details.
+*.etl
+*.etl.*
+scripts/perf/*.csv
+perf-results/
 
 # Secrets / local config
 .env

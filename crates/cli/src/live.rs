@@ -13,13 +13,14 @@ use crossterm::cursor::{Hide, MoveTo, Show};
 use crossterm::terminal::{Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{execute, queue};
 use screentime_collector::install_ctrlc_channel;
-use screentime_core::{
-    classify, display_name_from_path, AppId, BatteryInfo, ProcStats, UsageState,
-};
+use screentime_core::{display_name_from_path, AppId, BatteryInfo, ProcStats, UsageState};
 use screentime_probe::{ResourceProbe, WindowProbe};
 
 #[cfg(windows)]
-use screentime_probe::{WindowsResourceProbe, WindowsWindowProbe};
+use screentime_probe::{
+    activity::{classify_snapshot, Activity},
+    WindowsResourceProbe, WindowsWindowProbe,
+};
 
 struct AlternateScreenGuard;
 
@@ -87,8 +88,14 @@ pub fn run_live(track_background: bool, top: Option<usize>) -> Result<()> {
             } else {
                 &[]
             };
-            let states = classify(&windows, foreground, running_slice, track_background);
-            let rows = build_live_rows(&windows, &states, &cached_procs, top);
+            let activity = classify_snapshot(
+                &win_probe,
+                &windows,
+                foreground,
+                running_slice,
+                track_background,
+            );
+            let rows = build_live_rows(&windows, activity, &cached_procs, top);
             let frame = render_live_frame(&rows, idle, cached_battery.as_ref(), track_background);
 
             let mut stdout = io::stdout().lock();
@@ -124,11 +131,15 @@ fn refresh_running_apps(out: &mut Vec<AppId>, procs: &[ProcStats]) {
 #[cfg(windows)]
 fn build_live_rows(
     windows: &[screentime_core::WindowInfo],
-    states: &HashMap<AppId, UsageState>,
+    activity: Activity,
     procs: &[ProcStats],
     top: Option<usize>,
 ) -> Vec<LiveAppRow> {
+    let Activity { states, tool_path } = activity;
     let mut paths: HashMap<AppId, PathBuf> = HashMap::with_capacity(states.len());
+    if let Some(path) = tool_path {
+        paths.insert(AppId::from_exe_path(&path), path);
+    }
     for w in windows {
         let id = AppId::from_exe_path(&w.exe_path);
         paths.entry(id).or_insert_with(|| w.exe_path.clone());
@@ -139,7 +150,7 @@ fn build_live_rows(
     }
 
     let mut rows: HashMap<AppId, LiveAppRow> = HashMap::with_capacity(states.len());
-    for (app_id, &state) in states {
+    for (app_id, &state) in &states {
         let name = paths
             .get(app_id)
             .map(|p| display_name_from_path(p))
@@ -224,4 +235,22 @@ fn render_live_frame(
         idle.as_secs(),
         if track_background { "on" } else { "off" }
     )
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use screentime_core::Hwnd;
+    use screentime_probe::FakeWindowProbe;
+    #[test]
+    fn focused_tool_only_row_has_app_name_before_first_process_refresh() {
+        let w = FakeWindowProbe::new();
+        w.set_foreground(Some(Hwnd(12)));
+        w.set_tool(Hwnd(12), r"C:\Apps\MyEditor.exe".into());
+        let activity = classify_snapshot(&w, &[], w.foreground().unwrap(), &[], false);
+        let rows = build_live_rows(&[], activity, &[], Some(1));
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].display_name, "MyEditor");
+        assert_eq!(rows[0].state, Some(UsageState::Focused));
+    }
 }

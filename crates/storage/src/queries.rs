@@ -10,6 +10,8 @@ use crate::StorageError;
 /// Which rollup table to read when querying a time range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QueryGranularity {
+    /// Retained minutes plus non-overlapping historical hours for aligned calendar ranges.
+    Fresh,
     /// Query `usage_minute` (1-minute resolution; retained for 30 days).
     Minute,
     /// Query `usage_hour` (1-hour local-time buckets).
@@ -55,7 +57,12 @@ pub fn query_usage_range(
     end_ts: i64,
     top_n: Option<usize>,
 ) -> Result<Vec<AppUsageSummary>, StorageError> {
+    let fresh;
     let (table, ts_col) = match granularity {
+        QueryGranularity::Fresh => {
+            fresh = format!("({})", crate::reader::FRESH);
+            (fresh.as_str(), "ts")
+        }
         QueryGranularity::Minute => ("usage_minute", "minute_ts"),
         QueryGranularity::Hour => ("usage_hour", "hour_ts"),
         QueryGranularity::Day => ("usage_day", "day_ts"),
@@ -83,7 +90,9 @@ pub fn query_usage_range(
         INNER JOIN apps a ON a.id = u.app_id
         WHERE u.{ts_col} >= ?1 AND u.{ts_col} < ?2
         GROUP BY a.id
-        ORDER BY focused_s DESC, (visible_s + hidden_s + background_s) DESC, a.display_name ASC
+        ORDER BY SUM(u.focused_s) DESC,
+                 (SUM(u.visible_s) + SUM(u.hidden_s) + SUM(u.background_s)) DESC,
+                 a.display_name ASC, a.exe_path ASC
         {limit_clause}
         "
     );

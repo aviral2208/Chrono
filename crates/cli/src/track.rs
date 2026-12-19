@@ -1,72 +1,16 @@
-//! `screentime-cli track` subcommand: continuous sampling and SQLite persistence.
-
-use std::path::Path;
-use std::time::{Duration, Instant};
-
+//! Command-line tracking.
 use anyhow::Result;
 use chrono::{Local, Utc};
 use screentime_collector::{
-    install_ctrlc_channel, BucketSink, Collector, CollectorConfig, CollectorError, SystemClock,
+    install_ctrlc_channel, sink::StorageSink, Collector, CollectorConfig, SystemClock,
 };
-use screentime_core::{MinuteBucket, Period, WeekStart};
-use screentime_storage::Storage;
-use tracing::{info, warn};
-
 #[cfg(windows)]
 use screentime_probe::{WindowsResourceProbe, WindowsWindowProbe};
+use screentime_storage::Storage;
+use std::path::Path;
+use tracing::info;
 
-struct StorageSink {
-    storage: Storage,
-    last_rollup_at: Instant,
-    oldest_unrolled_minute_ts: Option<i64>,
-}
-
-impl StorageSink {
-    fn new(storage: Storage) -> Self {
-        Self {
-            storage,
-            last_rollup_at: Instant::now(),
-            oldest_unrolled_minute_ts: None,
-        }
-    }
-
-    fn finalize_rollups(&mut self) -> Result<()> {
-        if let Some(min_ts) = self.oldest_unrolled_minute_ts.take() {
-            if let Some(dt) = chrono::DateTime::<Utc>::from_timestamp(min_ts, 0) {
-                let (hour_start, _) = Period::Hour.bounds_in_tz(&Local, dt, WeekStart::Monday)?;
-                self.storage
-                    .rollup_minutes_to_hours_since(&Local, hour_start.timestamp())?;
-                self.storage.rollup_hours_to_days(&Local)?;
-            }
-        }
-        Ok(())
-    }
-}
-
-impl BucketSink for StorageSink {
-    fn write_minute_buckets(&mut self, buckets: &[MinuteBucket]) -> Result<(), CollectorError> {
-        self.storage
-            .write_minute_buckets(buckets)
-            .map_err(|err| CollectorError::Sink(err.to_string()))?;
-
-        if let Some(min_ts) = buckets.iter().map(|b| b.minute_ts).min() {
-            self.oldest_unrolled_minute_ts = Some(
-                self.oldest_unrolled_minute_ts
-                    .map_or(min_ts, |prev| prev.min(min_ts)),
-            );
-        }
-
-        // Efficiency: roll up incremental hours at most once every 15 minutes during tracking.
-        if self.last_rollup_at.elapsed() >= Duration::from_secs(15 * 60) {
-            if let Err(err) = self.finalize_rollups() {
-                warn!(%err, "periodic rollup failed; will retry later");
-            }
-            self.last_rollup_at = Instant::now();
-        }
-
-        Ok(())
-    }
-}
+pub(crate) use screentime_storage::lock_tracker;
 
 /// Runs the continuous background collector and writes 1-minute buckets to SQLite until Ctrl+C.
 pub fn run_track(db_path: &Path, track_background: bool, retention_days: i64) -> Result<()> {
@@ -78,8 +22,9 @@ pub fn run_track(db_path: &Path, track_background: bool, retention_days: i64) ->
 
     #[cfg(windows)]
     {
+        let _tracker_lock = lock_tracker(db_path)?;
         let mut storage = Storage::open(db_path)?;
-        let pruned = storage.prune_old_minutes(&Local, Utc::now(), retention_days.max(1))?;
+        let pruned = storage.prune_old_minutes(&Local, Utc::now(), retention_days)?;
         info!(
             db = %db_path.display(),
             pruned,
@@ -100,7 +45,7 @@ pub fn run_track(db_path: &Path, track_background: bool, retention_days: i64) ->
             win_probe,
             res_probe,
             SystemClock::new(),
-            StorageSink::new(storage),
+            StorageSink::new(storage).after_startup(retention_days, Utc::now()),
             config,
         );
         collector.run(&stop_rx)?;

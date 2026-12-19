@@ -1,0 +1,36 @@
+[package]
+name = "screentime-perf"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1"
+chrono = "0.4"
+screentime-core = { path = "../core" }
+screentime-probe = { path = "../probe" }
+screentime-collector = { path = "../collector" }
+screentime-storage = { path = "../storage" }
+
+[dev-dependencies]
+screentime-analytics = { path = "../analytics" }
+criterion = { version = "0.7", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "classify"
+harness = false
+test = true
+
+[[bench]]
+name = "aggregation"
+harness = false
+test = true
+
+[[bench]]
+name = "ownership"
+harness = false
+test = true

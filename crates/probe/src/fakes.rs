@@ -1,5 +1,6 @@
 //! Fake probe implementations for deterministic unit and integration tests.
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -11,6 +12,7 @@ use crate::traits::{ProbeError, ResourceProbe, WindowProbe};
 struct FakeWindowState {
     windows: Vec<WindowInfo>,
     foreground: Option<Hwnd>,
+    tool: Option<(Hwnd, PathBuf)>,
     idle: Duration,
     error: Option<String>,
 }
@@ -47,6 +49,13 @@ impl FakeWindowProbe {
         }
     }
 
+    /// Scripts a tool HWND excluded from the regular snapshot and its owning executable.
+    pub fn set_tool(&self, hwnd: Hwnd, path: PathBuf) {
+        if let Ok(mut guard) = self.state.lock() {
+            guard.tool = Some((hwnd, path));
+        }
+    }
+
     /// Sets the user idle duration returned by `idle_time()`.
     pub fn set_idle_time(&self, idle: Duration) {
         if let Ok(mut guard) = self.state.lock() {
@@ -63,6 +72,12 @@ impl FakeWindowProbe {
 }
 
 impl WindowProbe for FakeWindowProbe {
+    fn tool_owner(&self, hwnd: Hwnd) -> Option<PathBuf> {
+        let state = self.state.lock().ok()?;
+        let (tool, path) = state.tool.as_ref()?;
+        (*tool == hwnd).then(|| path.clone())
+    }
+
     fn snapshot(&self) -> Result<Vec<WindowInfo>, ProbeError> {
         let guard = self
             .state

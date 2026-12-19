@@ -1,5 +1,8 @@
-//! CLI entrypoint for `screentime-cli`: `live`, `track`, and `report`.
+//! CLI entrypoint for `screentime-cli`: tracking, reports and offline database tools.
 
+mod demo;
+#[cfg(windows)]
+mod icons;
 mod live;
 mod report;
 mod track;
@@ -8,8 +11,8 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand, ValueEnum};
-use directories::ProjectDirs;
 use screentime_core::{Period, WeekStart};
+use screentime_storage::default_db_path;
 use screentime_storage::DEFAULT_MINUTE_RETENTION_DAYS;
 use tracing_subscriber::EnvFilter;
 
@@ -26,6 +29,15 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
+    /// Populate missing icons from local executables in a trusted tracker database.
+    #[cfg(windows)]
+    CacheIcons {
+        /// Existing tracker database.
+        #[arg(long)]
+        db: PathBuf,
+    },
+    /// Generate a separate synthetic tracker database.
+    SeedDemo(demo::Options),
     /// Display a live 1-second table of window states, CPU %, and memory.
     Live {
         /// Include windowless running processes as `Background`.
@@ -44,7 +56,7 @@ enum Commands {
         #[arg(long)]
         track_background: bool,
         /// Days of raw 1-minute rows to retain before pruning (default: 30).
-        #[arg(long, default_value_t = DEFAULT_MINUTE_RETENTION_DAYS)]
+        #[arg(long, default_value_t = DEFAULT_MINUTE_RETENTION_DAYS, value_parser = parse_retention_days)]
         retention_days: i64,
     },
     /// Query and display usage totals and averages from the SQLite database.
@@ -100,12 +112,10 @@ impl From<WeekStartArg> for WeekStart {
     }
 }
 
-fn default_db_path() -> PathBuf {
-    if let Some(dirs) = ProjectDirs::from("", "", "screentime") {
-        dirs.data_local_dir().join("screentime.db")
-    } else {
-        PathBuf::from("screentime.db")
-    }
+fn parse_retention_days(raw: &str) -> Result<i64> {
+    let days = raw.parse()?;
+    screentime_storage::retention_cutoff(chrono::Utc::now(), days)?;
+    Ok(days)
 }
 
 fn init_tracing(default_level: &str) {
@@ -121,6 +131,9 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
+        #[cfg(windows)]
+        Commands::CacheIcons { db } => icons::populate(&db),
+        Commands::SeedDemo(opts) => demo::seed(opts),
         Commands::Live {
             track_background,
             top,
@@ -148,5 +161,26 @@ fn main() -> Result<()> {
             let db_path = db.unwrap_or_else(default_db_path);
             report::run_report(&db_path, period.into(), top, week_start.into())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn track_validates_retention_before_opening_storage() {
+        let parse = |days| {
+            Cli::try_parse_from([
+                "screentime-cli",
+                "track",
+                &format!("--retention-days={days}"),
+            ])
+        };
+        for days in [0, -1, 100_000_000, i64::MAX] {
+            assert!(parse(days).is_err(), "accepted {days}");
+        }
+        assert!(parse(1).is_ok());
+        assert!(parse(30).is_ok());
     }
 }

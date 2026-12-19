@@ -2,7 +2,11 @@
 //! idempotent local-time rollups, 30-day minute pruning, and period queries.
 
 pub mod migrations;
+mod owner;
 pub mod queries;
+pub use owner::{default_db_path, lock_tracker};
+mod reader;
+pub use reader::Reader;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -18,9 +22,30 @@ pub use queries::{AppUsageSummary, QueryGranularity};
 /// Default retention window for raw 1-minute rows before pruning.
 pub const DEFAULT_MINUTE_RETENTION_DAYS: i64 = 30;
 
+/// Checks a positive retention period and returns its UTC cutoff before local day alignment.
+pub fn retention_cutoff(now_utc: DateTime<Utc>, days: i64) -> Result<DateTime<Utc>, StorageError> {
+    TimeDelta::try_days(days)
+        .filter(|_| days > 0)
+        .and_then(|duration| now_utc.checked_sub_signed(duration))
+        .ok_or(StorageError::InvalidRetention(days))
+}
+
 /// Errors returned by [`Storage`] operations.
 #[derive(Debug, Error)]
 pub enum StorageError {
+    /// An existing tracker owns the database.
+    #[error("already tracking {}",.0.display())]
+    Busy(std::path::PathBuf),
+    /// The requested range splits a stored interval or has reversed edges.
+    #[error("range must contain whole available intervals")]
+    PartialInterval,
+    /// A writer must migrate the database before it can be read.
+    #[error("unsupported screentime schema version {0}")]
+    Schema(i64),
+    /// Retention must yield a representable date in the past.
+    #[error("retention days must be positive and yield a valid cutoff date (got {0})")]
+    InvalidRetention(i64),
+
     /// SQLite driver or query failure.
     #[error("sqlite error: {0}")]
     Sqlite(#[from] rusqlite::Error),
@@ -76,8 +101,73 @@ pub struct Storage {
 }
 
 impl Storage {
+    /// Oldest eligible icon checks, returning a revision only when a cached icon exists.
+    pub fn icon_candidates(
+        &self,
+        now: i64,
+        limit: u32,
+    ) -> Result<Vec<(AppId, Option<i64>)>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT exe_path, CASE WHEN icon_rgba IS NOT NULL THEN icon_modified END
+            FROM apps WHERE icon_checked <= ?1 ORDER BY icon_checked,id LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(rusqlite::params![now.saturating_sub(86400), limit], |r| {
+            Ok((AppId::from_raw_path(&r.get::<_, String>(0)?), r.get(1)?))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+    /// Record one attempt. Keep unchanged cached pixels and clear stale revisions.
+    pub fn record_icon_check(
+        &mut self,
+        id: &AppId,
+        now: i64,
+        revision: Option<i64>,
+        pixels: Option<&screentime_core::AppIcon>,
+    ) -> Result<(), StorageError> {
+        self.conn.execute(
+            "UPDATE apps SET icon_checked=?2,icon_modified=?3,
+        icon_rgba=CASE WHEN ?4 IS NULL AND icon_modified IS ?3 THEN icon_rgba ELSE ?4 END
+        WHERE exe_path=?1",
+            rusqlite::params![id.as_str(), now, revision, pixels.map(|p| p.as_slice())],
+        )?;
+        Ok(())
+    }
+
+    /// Number of committed identities retained in memory.
+    pub fn cached_ids(&self) -> usize {
+        self.app_row_cache.len()
+    }
+    /// Enumerate uncached executable identities outside the sampling path.
+    pub fn missing_icons(&self) -> Result<Vec<AppId>, StorageError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT exe_path FROM apps WHERE icon_rgba IS NULL ORDER BY exe_path")?;
+        let rows = stmt.query_map([], |r| Ok(AppId::from_raw_path(&r.get::<_, String>(0)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+    /// Fill one missing icon without modifying usage.
+    pub fn save_icon(
+        &mut self,
+        id: &AppId,
+        icon: &screentime_core::AppIcon,
+    ) -> Result<(), StorageError> {
+        self.conn.execute(
+            "UPDATE apps SET icon_rgba=?1 WHERE exe_path=?2 AND icon_rgba IS NULL",
+            rusqlite::params![icon.as_slice(), id.as_str()],
+        )?;
+        Ok(())
+    }
+    /// Copy this complete database into a caller-locked output, replacing its contents.
+    pub fn backup_to(&self, path: &Path) -> Result<(), StorageError> {
+        self.conn.backup(
+            rusqlite::MAIN_DB,
+            path,
+            None::<fn(rusqlite::backup::Progress)>,
+        )?;
+        Ok(())
+    }
     /// Opens (or creates) a SQLite database at `path`, enables WAL mode, applies migrations,
-    /// and preloads the small `apps` ID cache.
+    /// and resolves app IDs lazily.
     pub fn open(path: &Path) -> Result<Self, StorageError> {
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
@@ -86,7 +176,7 @@ impl Storage {
         }
         let mut conn = Connection::open(path)?;
         migrations::configure_and_migrate(&mut conn)?;
-        let app_row_cache = load_app_cache(&conn)?;
+        let app_row_cache = HashMap::new();
         Ok(Self {
             conn,
             app_row_cache,
@@ -115,8 +205,18 @@ impl Storage {
         }
 
         let tx = self.conn.transaction()?;
+        let mut new_ids = HashMap::new();
+        let mut marked = None;
         for bucket in buckets {
-            let app_row_id = ensure_app_row_id(&mut self.app_row_cache, &tx, bucket)?;
+            if marked != Some(bucket.minute_ts) {
+                tx.prepare_cached("INSERT OR IGNORE INTO pending_rollup VALUES (?1)")?
+                    .execute([bucket.minute_ts])?;
+                marked = Some(bucket.minute_ts);
+            }
+            let app_row_id = match self.app_row_cache.get(&bucket.app_id) {
+                Some(&id) => id,
+                None => ensure_app_row_id(&mut new_ids, &tx, bucket)?,
+            };
             let mut stmt = tx.prepare_cached(
                 "
                 INSERT INTO usage_minute (
@@ -158,7 +258,19 @@ impl Storage {
         }
 
         tx.commit()?;
+        if self.app_row_cache.len() + new_ids.len() > 1024 {
+            self.app_row_cache.clear();
+        }
+        self.app_row_cache.extend(new_ids.into_iter().take(1024));
         Ok(())
+    }
+
+    /// Recompute complete affected hours and days. Markers survive rollback and restart.
+    pub fn refresh_dirty<Tz: TimeZone>(&mut self, tz: &Tz) -> Result<usize, StorageError> {
+        let tx = self.conn.transaction()?;
+        let count = refresh(&tx, tz)?;
+        tx.commit()?;
+        Ok(count)
     }
 
     /// Idempotently rolls up all rows in `usage_minute` into local-time `usage_hour` buckets.
@@ -188,8 +300,14 @@ impl Storage {
         since_ts: Option<i64>,
     ) -> Result<usize, StorageError> {
         let tx = self.conn.transaction()?;
-        let grouped =
-            group_source_rows(&tx, "usage_minute", "minute_ts", since_ts, tz, Period::Hour)?;
+        let grouped = group_source_rows(
+            &tx,
+            "usage_minute",
+            "minute_ts",
+            since_ts.map(|t| t..i64::MAX),
+            tz,
+            Period::Hour,
+        )?;
         let count = upsert_rollup_buckets(&tx, "usage_hour", "hour_ts", &grouped)?;
         tx.commit()?;
         Ok(count)
@@ -212,18 +330,17 @@ impl Storage {
         now_utc: DateTime<Utc>,
         retention_days: i64,
     ) -> Result<usize, StorageError> {
-        self.rollup_minutes_to_hours(tz)?;
-        self.rollup_hours_to_days(tz)?;
-
-        let days = retention_days.max(1);
-        let raw_cutoff = now_utc - TimeDelta::days(days);
+        let raw_cutoff = retention_cutoff(now_utc, retention_days)?;
         let (day_start, _) = Period::Day.bounds_in_tz(tz, raw_cutoff, WeekStart::Monday)?;
         let cutoff_ts = day_start.timestamp();
 
-        let deleted = self.conn.execute(
+        let tx = self.conn.transaction()?;
+        refresh(&tx, tz)?;
+        let deleted = tx.execute(
             "DELETE FROM usage_minute WHERE minute_ts < ?1",
             rusqlite::params![cutoff_ts],
         )?;
+        tx.commit()?;
         debug!(deleted, cutoff_ts, "pruned old usage_minute rows");
         Ok(deleted)
     }
@@ -240,10 +357,9 @@ impl Storage {
         queries::query_usage_range(&self.conn, granularity, start_ts, end_ts, top_n)
     }
 
-    /// Refreshes rollups (for `Week`/`Month`/`Year`) and queries the current local `period`
-    /// containing `now_utc`, optionally returning only the top `N` apps by focused time.
+    /// Read a consistent calendar snapshot without writing rollups.
     pub fn query_period<Tz: TimeZone>(
-        &mut self,
+        &self,
         tz: &Tz,
         period: Period,
         now_utc: DateTime<Utc>,
@@ -251,14 +367,7 @@ impl Storage {
         top_n: Option<usize>,
     ) -> Result<Vec<AppUsageSummary>, StorageError> {
         let (start, end) = period.bounds_in_tz(tz, now_utc, week_start)?;
-        let granularity = match period {
-            Period::Hour | Period::Day => QueryGranularity::Minute,
-            Period::Week | Period::Month | Period::Year => {
-                self.rollup_minutes_to_hours(tz)?;
-                self.rollup_hours_to_days(tz)?;
-                QueryGranularity::Day
-            }
-        };
+        let granularity = QueryGranularity::Fresh;
         self.query_range(granularity, start.timestamp(), end.timestamp(), top_n)
     }
 }
@@ -289,28 +398,61 @@ fn ensure_app_row_id(
     Ok(row_id)
 }
 
-fn load_app_cache(conn: &Connection) -> Result<HashMap<AppId, i64>, StorageError> {
-    let mut stmt = conn.prepare("SELECT id, exe_path FROM apps")?;
-    let mut rows = stmt.query([])?;
-    let mut cache = HashMap::new();
-    while let Some(row) = rows.next()? {
-        let id: i64 = row.get(0)?;
-        let exe_path: String = row.get(1)?;
-        cache.insert(AppId::from_raw_path(&exe_path), id);
+fn refresh<Tz: TimeZone>(tx: &Transaction<'_>, tz: &Tz) -> Result<usize, StorageError> {
+    let mut hours = std::collections::BTreeMap::new();
+    let mut days = std::collections::BTreeMap::new();
+    {
+        let mut stmt = tx.prepare("SELECT minute_ts FROM pending_rollup ORDER BY minute_ts")?;
+        for ts in stmt.query_map([], |r| r.get::<_, i64>(0))? {
+            let ts = ts?;
+            let dt = DateTime::from_timestamp(ts, 0)
+                .ok_or_else(|| CoreError::InvalidLocalTime(ts.to_string()))?;
+            for (period, index) in [(Period::Hour, &mut hours), (Period::Day, &mut days)] {
+                if index.last_key_value().is_some_and(|(_, end)| ts < *end) {
+                    continue;
+                }
+                let (start, end) = period.bounds_in_tz(tz, dt, WeekStart::Monday)?;
+                index.insert(start.timestamp(), end.timestamp());
+            }
+        }
     }
-    Ok(cache)
+    let mut count = 0;
+    for (start, end) in hours {
+        let rows = group_source_rows(
+            tx,
+            "usage_minute",
+            "minute_ts",
+            Some(start..end),
+            tz,
+            Period::Hour,
+        )?;
+        count += upsert_rollup_buckets(tx, "usage_hour", "hour_ts", &rows)?;
+    }
+    for (start, end) in days {
+        let rows = group_source_rows(
+            tx,
+            "usage_hour",
+            "hour_ts",
+            Some(start..end),
+            tz,
+            Period::Day,
+        )?;
+        count += upsert_rollup_buckets(tx, "usage_day", "day_ts", &rows)?;
+    }
+    tx.execute("DELETE FROM pending_rollup", [])?;
+    Ok(count)
 }
 
 fn group_source_rows<Tz: TimeZone>(
     tx: &Transaction<'_>,
     source_table: &str,
     ts_col: &str,
-    since_ts: Option<i64>,
+    since_ts: Option<std::ops::Range<i64>>,
     tz: &Tz,
     target_period: Period,
 ) -> Result<HashMap<(i64, i64), MetricAccum>, StorageError> {
     let where_clause = if since_ts.is_some() {
-        format!("WHERE {ts_col} >= ?1")
+        format!("WHERE {ts_col} >= ?1 AND {ts_col} < ?2")
     } else {
         String::new()
     };
@@ -326,7 +468,7 @@ fn group_source_rows<Tz: TimeZone>(
 
     let mut stmt = tx.prepare(&sql)?;
     let mut rows = if let Some(ts) = since_ts {
-        stmt.query(rusqlite::params![ts])?
+        stmt.query([ts.start, ts.end])?
     } else {
         stmt.query([])?
     };
@@ -469,6 +611,34 @@ mod tests {
     }
 
     #[test]
+    fn top_rank_uses_total_secondary_time_and_breaks_name_ties_by_path() {
+        let mut db = Storage::open_in_memory().unwrap();
+        let t = utc(2026, 1, 1, 0, 0, 0);
+        for (path, values) in [
+            (r"C:\z\app.exe", [1, 60]),
+            (r"C:\a\app.exe", [1, 60]),
+            ("short.exe", [2, 0]),
+        ] {
+            for (i, visible_s) in values.into_iter().enumerate() {
+                let mut row = bucket(path, t + TimeDelta::minutes(i as i64), 0, 0.0, 0, 0, 0, 0.0);
+                row.visible_s = visible_s;
+                db.write_minute_buckets(&[row]).unwrap();
+            }
+        }
+        let rows = db
+            .query_range(
+                QueryGranularity::Minute,
+                t.timestamp(),
+                t.timestamp() + 120,
+                Some(1),
+            )
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].visible_s, 61);
+        assert_eq!(rows[0].app_id, AppId::from_raw_path(r"C:\a\app.exe"));
+    }
+
+    #[test]
     fn rollups_are_idempotent_and_preserve_exact_weighted_averages() {
         let mut db = Storage::open_in_memory().unwrap();
         let exe = r"C:\Apps\editor.exe";
@@ -506,6 +676,16 @@ mod tests {
         assert!((row.cpu_avg.unwrap() - 25.0).abs() < 1e-6);
         assert!((row.mem_avg_bytes.unwrap() - 175.0).abs() < 1e-6);
         assert!((row.energy_est_mwh - 4.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn invalid_retention_returns_an_error_before_pruning() {
+        let mut db = Storage::open_in_memory().unwrap();
+        let now = utc(2026, 1, 1, 0, 0, 0);
+        for days in [i64::MAX, 100_000_000, 0, -1] {
+            assert!(db.prune_old_minutes(&Utc, now, days).is_err(), "{days}");
+        }
+        assert_eq!(db.prune_old_minutes(&Utc, now, 1).unwrap(), 0);
     }
 
     #[test]
@@ -594,5 +774,31 @@ mod tests {
             .unwrap();
         assert_eq!(year_2027.len(), 1);
         assert_eq!(year_2027[0].focused_s, 55);
+    }
+
+    #[test]
+    fn rollback_then_retry_resolves_app_ids_again() {
+        let mut db = Storage::open_in_memory().unwrap();
+        let t = utc(2026, 1, 1, 0, 0, 0);
+        let good = bucket("editor.exe", t, 10, 1.0, 1, 100, 1, 0.0);
+        // SQLite binds NaN as NULL, violating cpu_sum NOT NULL after app insertion.
+        let bad = bucket("other.exe", t, 1, f64::NAN, 1, 100, 1, 0.0);
+        assert!(db.write_minute_buckets(&[good.clone(), bad]).is_err());
+        let query = |db: &Storage| {
+            db.query_range(
+                QueryGranularity::Minute,
+                t.timestamp(),
+                t.timestamp() + 60,
+                None,
+            )
+            .unwrap()
+        };
+        assert!(query(&db).is_empty());
+        db.write_minute_buckets(std::slice::from_ref(&good))
+            .unwrap();
+        let rows = query(&db);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].app_id, good.app_id);
+        assert_eq!(rows[0].focused_s, 10);
     }
 }

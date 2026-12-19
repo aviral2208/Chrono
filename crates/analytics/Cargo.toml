@@ -1,0 +1,15 @@
+[package]
+name = "screentime-analytics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["std"] }
+screentime-core = { path = "../core" }
+
+[dev-dependencies]
+chrono-tz = "0.10.4"

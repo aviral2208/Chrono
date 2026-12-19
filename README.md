@@ -4,7 +4,7 @@ A local-only, privacy-first Windows screen-time and resource tracker written in 
 
 `screentime` tracks, per application (grouping all PIDs sharing an executable path):
 1. **Window/Activity State** (1-second resolution):
-   - **Focused**: owns the active foreground window
+   - **Focused**: owns the active foreground window, including an eligible floating tool palette. Filtered palettes do not cover other apps for visibility accounting.
    - **Visible**: has an uncovered, non-minimized, non-cloaked window
    - **Hidden**: minimized, fully covered by a higher z-order window, or DWM-cloaked (e.g., on another Virtual Desktop)
    - **Background**: running with no top-level window (opt-in via `--track-background`)
@@ -17,7 +17,7 @@ A local-only, privacy-first Windows screen-time and resource tracker written in 
 
 ---
 
-## Architecture (Phase 1)
+## Architecture
 
 ```text
 crates/
@@ -25,13 +25,19 @@ crates/
   probe/      OS traits (WindowProbe, ResourceProbe, GpuProbe), Windows impl, and test fakes
   collector/  1s/3s sampling loop, injectable Clock, 1-minute in-memory aggregation
   storage/    SQLite (WAL mode), migrations, idempotent local-time rollups, 30-day pruning
-  cli/        `screentime-cli` binary (`live`, `track`, `report`)
+  analytics/  Pure calendar series, comparisons, rankings, app detail, heatmaps and timelines
+  daemon/     Per-user Windows tray and tracking coordinator
+  cli/        `live`, `track`, `report`, `seed-demo` and Windows `cache-icons`
+  app/        Slint spike with synthetic charts
+  perf/       Standalone synthetic collector workloads and dev-only Criterion benchmarks
 ```
+
+See [performance baselines and the Windows measurement protocol](docs/perf.md) for reproducible commands, measured costs and outstanding real-machine checks.
 
 ### Minimal Resource Footprint Design
 Because `screentime` is designed to run continuously in the background:
 - **Idle-first short-circuit**: `GetLastInputInfo` is checked first each second; when idle > 5 minutes, window enumeration and process/battery polling are skipped.
-- **Early-out & zero-allocation probe loops**: `EnumWindows` skips invisible HWNDs via `IsWindowVisible` before any DWM/process calls, reuses stack UTF-16 buffers, and caches `(pid, creation_time) -> exe_path` to avoid repeated `OpenProcess` / `QueryFullProcessImageNameW` syscalls.
+- **Window filtering and path caching** — `EnumWindows` skips invisible windows before DWM and process queries. The probe still calls `OpenProcess` and checks the process creation time to guard against PID reuse. A cache hit saves a `QueryFullProcessImageNameW` call. Snapshots still allocate memory for the window list, paths and titles.
 - **Selective `sysinfo` polling**: disables unused `sysinfo` features (`disk`, `network`, `component`, `gpu`, `user`) and refreshes only CPU, memory, and `exe` once per PID.
 - **Event-driven sleep & batched SQLite writes**: waits on `mpsc::Receiver::recv_timeout` for instant Ctrl+C wakeup, flushes to SQLite once per minute in a single transaction, and runs SQLite in `WAL` mode with `synchronous = NORMAL`, `cache_size = -2000` (~2 MB cap), and `prepare_cached`.
 - **Mathematically exact averages**: stores raw `sum` and `n` columns (`SUM(cpu_sum) / SUM(cpu_n)`), never averages of averages.
@@ -57,7 +63,7 @@ cargo test --workspace
 cargo run --release -p screentime-cli -- live
 cargo run --release -p screentime-cli -- live --track-background --top 20
 
-# 2. Continuous background collector writing to SQLite (%LOCALAPPDATA%\screentime\screentime.db)
+# 2. Continuous background collector writing to SQLite (%LOCALAPPDATA%\screentime\data\screentime.db)
 cargo run --release -p screentime-cli -- track
 cargo run --release -p screentime-cli -- track --track-background --db .\my-screentime.db
 
@@ -69,7 +75,74 @@ cargo run --release -p screentime-cli -- report --period month
 cargo run --release -p screentime-cli -- report --period year
 ```
 
+Both `track` and `report` use the same default database. If the local app data directory is unavailable, they fall back to `screentime.db` in the working directory. At the default log level, `track` prints the selected path in the startup log's `db` field.
+
+Only one `track` process can own a database at a time. It holds an exclusive OS lock on a neighboring file such as `screentime.db.lock`. The empty file stays on disk after exit. Windows releases the lock when the process ends, including after a crash. You can run `report` while tracking.
+
 ---
+
+## Windows daemon
+
+Build with `cargo build --locked --release -p screentime-daemon`. Start
+`target\release\screentime-daemon.exe` to use the same database as CLI tracking.
+For a separate run use `--db .\target\trial\usage.db`. Options include
+`--track-background`, `--retention-days 30` and `--debug`. For diagnostics
+pair `--no-tray` with `--run-for 60`. Only one writer can own a database.
+The notification icon uses the Windows application symbol. Look for the
+Screentime tooltip in hidden icons. Click to pause, resume, toggle background
+tracking, open folders or exit. Pause survives lock and sleep transitions.
+
+Start with Windows is opt-in. The menu saves an absolute launch command under
+the current user's Run key, including the current database, retention and
+background option. Use the menu to remove or update a stale registration.
+The daemon writes up to five 2 MiB logs in the database's adjacent logs folder.
+The collector retries transient writes. Check the tray and logs for failures.
+A forced kill may lose pending data. Background icon checks are limited to
+four candidates per active minute, with a day between checks per executable.
+
+## Analytics and offline tools
+
+Use an explicit, separate demo path. This example creates 400 days through the
+current minute. For repeatable history supply the same `--at` RFC3339 instant,
+seed, day count and local zone. The generator leaves gaps and includes synthetic
+CPU, memory and estimated energy, with no GPU samples.
+
+```powershell
+cargo run --release -p screentime-cli -- seed-demo --db .\target\demo.db --days 400 --seed 42
+cargo run --release -p screentime-cli -- report --db .\target\demo.db --period year
+```
+
+**`--force` replaces all history in an existing compatible database.** By default
+the command rejects nonempty files. Both maintenance commands acquire the
+tracker lock. Stop tracking first. Keep demo and tracker paths separate and
+avoid hard-link aliases. Generation builds the history in memory before
+backing up and enabling WAL. Larger day counts increase peak memory use.
+
+Run `cargo run --release -p screentime-cli -- cache-icons --db .\my-screentime.db`
+on a trusted existing Windows tracker database. It stores missing icons only
+and can be rerun to retry unavailable executables. It uses drive-letter EXE
+paths shorter than 260 UTF-16 units. Synthetic paths normally have no icon.
+Icons are optional 32×32 straight-alpha RGBA. The daemon checks modification times on fixed drives. The CLI only fills missing icons.
+
+Writable opens upgrade the schema to v4. Back up a closed database before
+upgrading. Use matching writers for each schema. Reader and CLI report use
+read-only snapshots with v2–v4 and never migrate. Open older files with the
+current tracker first. The writer refreshes dirty hours and days atomically
+and checks retention on local date changes, including after suspension.
+
+For analytics, resolve `Window::ranges` in the writer's zone, then pass
+`previous.start..current.end` to `Reader::snapshot`. Use the same snapshot for
+`Ranges::compare`, `Window::detail` and `Window::series`. Filter to the desired
+interval before calling `summary` or `rank`. For `heatmap`, include all 365
+local dates through the reference date. `timeline` preserves concurrent app
+states. Only focused seconds represent overall screen time. See the
+[architecture decision](docs/adr/0001-analytics.md).
+
+The reader selects minutes where available and historical hours after pruning.
+Ranges must include whole stored buckets. A pruned hour stays a single point.
+Empty series have no points. Sparse populated series preserve gaps. A day may
+contain 23 or 25 hourly points. Percent changes are unavailable for zero bases.
+See the [backlog](docs/backlog.md) for known time-zone and retention limits.
 
 ## Known Limitations
 
@@ -78,6 +151,6 @@ cargo run --release -p screentime-cli -- report --period year
    This omits display brightness, GPU, disk, and Wi-Fi radio draw and must be treated as an estimate only.
 2. **GPU Utilization (`None`)**: `StubGpuProbe` returns `None` in Phase 1. Phase 2 plans to add Windows PDH `"GPU Engine"` counters per PID and optional NVML integration.
 3. **Simple Rect Occlusion**: A window is classified as `Hidden` by occlusion only if its bounding rect is completely contained within a **single** higher z-order visible window's rect. Two side-by-side windows jointly covering a third window will leave the covered window classified as `Visible`.
-4. **UWP / `ApplicationFrameHost.exe`**: `EnumChildWindows` resolves active UWP child PIDs (e.g., Calculator, Settings) when a child HWND exists; suspended or minimized UWP frames without an active child window may still attribute to `ApplicationFrameHost.exe`.
+4. **UWP / `ApplicationFrameHost.exe`** — The probe ranks visible child processes by the largest area a child rectangle shares with the frame, breaking ties by lower PID. It skips failed process lookups and uses the host when no candidate resolves. This heuristic can favor a large helper window. Suspended or minimized frames may have no usable child.
 5. **Multi-Process Memory Summing**: Summing resident working-set memory across all PIDs of multi-process apps (like Chrome/Edge) can overcount shared pages/DLLs mapped into multiple child processes.
 6. **Elevated Processes**: Processes running with higher privileges (e.g., `SYSTEM` or elevated Admin tools when `screentime-cli` is non-elevated) may deny `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` and are gracefully skipped and logged rather than panicking.

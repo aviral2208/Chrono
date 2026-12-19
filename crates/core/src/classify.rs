@@ -310,4 +310,96 @@ mod tests {
         assert_eq!(result.len(), 1);
         assert_eq!(result.get(&chrome_id), Some(&UsageState::Focused));
     }
+    fn bounds(left: i32, top: i32, right: i32, bottom: i32) -> Rect {
+        Rect {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    #[test]
+    fn z_order_overrides_input_order_for_distinct_apps() {
+        let front = make_window(1, "front.exe", bounds(0, 0, 100, 100), 0, false, false);
+        let back = make_window(2, "back.exe", bounds(20, 20, 80, 80), 1, false, false);
+        let states = classify(&[back, front], None, &[], false);
+        assert_eq!(
+            states,
+            HashMap::from([
+                (AppId::from_raw_path("front.exe"), UsageState::Visible),
+                (AppId::from_raw_path("back.exe"), UsageState::Hidden)
+            ])
+        );
+    }
+
+    #[test]
+    fn minimized_and_cloaked_foreground_windows_neither_focus_nor_cover() {
+        for (minimized, cloaked) in [(true, false), (false, true)] {
+            let cover = make_window(
+                1,
+                "cover.exe",
+                bounds(0, 0, 100, 100),
+                0,
+                minimized,
+                cloaked,
+            );
+            let target = make_window(2, "target.exe", bounds(5, 5, 20, 20), 1, false, false);
+            let states = classify(&[cover, target], Some(Hwnd(1)), &[], false);
+            assert_eq!(
+                states,
+                HashMap::from([
+                    (AppId::from_raw_path("cover.exe"), UsageState::Hidden),
+                    (AppId::from_raw_path("target.exe"), UsageState::Visible)
+                ])
+            );
+        }
+    }
+
+    #[test]
+    fn occlusion_uses_actual_bounds_across_monitors_and_work_areas() {
+        use UsageState::{Hidden, Visible};
+        let left_screen = bounds(-1920, 0, 0, 1080);
+        let work_area = bounds(-1920, 0, 0, 1040);
+        for (cover, maximized, target, expected) in [
+            (left_screen, false, work_area, Hidden),
+            (work_area, true, left_screen, Visible),
+            (work_area, true, bounds(-1800, 30, -20, 1041), Visible),
+            (left_screen, false, bounds(0, 0, 1920, 1080), Visible),
+            (left_screen, false, bounds(-100, 50, 1, 400), Visible),
+            (left_screen, false, left_screen, Hidden),
+        ] {
+            let mut front = make_window(1, "front.exe", cover, 0, false, false);
+            front.is_maximized = maximized;
+            let back = make_window(2, "back.exe", target, 1, false, false);
+            let states = classify(&[front, back], Some(Hwnd(99)), &[], false);
+            assert_eq!(states.len(), 2);
+            assert_eq!(states[&AppId::from_raw_path("front.exe")], Visible);
+            assert_eq!(
+                states[&AppId::from_raw_path("back.exe")],
+                expected,
+                "{target:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn visible_sibling_beats_hidden_and_background_for_one_executable() {
+        let rect = bounds(0, 0, 100, 100);
+        let windows = [
+            make_window(1, "app.exe", rect, 0, true, false),
+            make_window(2, "app.exe", rect, 1, false, false),
+        ];
+        let app = AppId::from_raw_path("app.exe");
+        let daemon = AppId::from_raw_path("daemon.exe");
+        for bg in [false, true] {
+            let states = classify(&windows, None, &[app.clone(), daemon.clone()], bg);
+            assert_eq!(states.len(), if bg { 2 } else { 1 });
+            assert_eq!(states[&app], UsageState::Visible);
+            assert_eq!(
+                states.get(&daemon).copied(),
+                bg.then_some(UsageState::Background)
+            );
+        }
+    }
 }

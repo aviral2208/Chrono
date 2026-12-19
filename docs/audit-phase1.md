@@ -53,6 +53,39 @@ README.md:20–36 describes the five Phase 1 crates. Root Cargo.toml:3–10 also
 | G1 | Low | E/G | README.md:34 · probe/windows_impl.rs:123–127,256–264,327–336,397–413 · collector/runner.rs:195–198 · core/classify.rs:37–45,91 · core/model.rs:39–48,63–77 | Cache hits still open the process, query creation time and clone a path per qualifying HWND. Snapshots allocate a vector and decode unused titles. Both runner and classify normalize paths. | Active ticks repeat work for multi-window apps. The README overstates syscall and allocation savings. No idle CPU regression was measured. | Reuse resolved identities within a snapshot, retain PID-reuse protection across ticks and skip unused titles on the tracking path. Correct the README claim. | VERIFIED by reading |
 | I3 | Low | I | README.md:60 · cli/main.rs:103–108 · directories-6.0.0/src/win.rs:71–74 | Windows ProjectDirs adds a data subdirectory. The ordinary default is `%LOCALAPPDATA%\screentime\data\screentime.db`. | Users looking in the documented location may miss the database or explicitly open a second one. | Document the resolved path and working-directory fallback. | VERIFIED by reading |
 
+## Implementation status
+
+Original findings above describe the audited revision. Follow-up changes are tracked here.
+
+- **A1, A2 — FIXED** Monotonic sample-and-hold with fractional state balances, UTC minute splitting, a 2.5× gap limit and a UTC high-water mark. Regression tests cover simulated work, exact and excessive stalls, fractional intervals, startup, stop, clock jitter and a repeated minute (120 s before, 60 s after). The ceiling applies within one collector run. Overlapping trackers remain D1.
+
+- **B1 — FIXED** Invalidated cached background identities after a missing baseline, idle, excessive gap or failed process refresh. Resume and repeated-error tests now credit the exited app 0 s and 3 s respectively, down from 1 s and 7 s. Call counts verify the exact idle threshold and snapshot failure across rollover.
+
+- **C1 — FIXED** Energy now uses the same measured minute segments as activity, bounded by valid discharge observations. Charging, unavailable rates and gaps reset the baseline. Tests verify 1 mWh instead of 3 mWh across transitions and a 1 + 2.75 mWh minute split. During discharge a completed minute can wait until the next resource observation or reset before flushing.
+
+- **D6 — FIXED** New SQLite app IDs stay transaction-local until commit. An in-memory rollback followed by a valid retry previously failed with foreign key error 787. It now returns the correct app and usage.
+
+- **F1 — FIXED** A failed atomic write remains queued in memory. Retries run on later ticks with 1–60 s exponential backoff. Seven simulated failures preserved 126 seconds. Signal and disconnect both drain active usage. The final attempt bypasses backoff and reports unwritten row count, UTC minute range and cause on failure. A prolonged outage grows the in-memory queue.
+
+- **D7 — FIXED** The earliest dirty minute clears only after both rollups succeed. SQLite trigger tests now recover 22 s after an hourly failure and 17 s after a daily failure, previously 5 s and no row.
+
+- **D3 — FIXED** The top-one regression selected 2 visible seconds over 61. Explicit sums now rank the whole period, with display name and normalized executable path breaking ties.
+
+- **I2 — FIXED** Reproduced a Chrono panic at i64::MAX and CLI acceptance of zero. Parsing and pruning now share checked duration and cutoff arithmetic. Invalid retention fails before rollups.
+
+- **I3 — FIXED** Corrected the Windows default database path to include the data directory and documented the fallback. The tracker already logs the path on startup.
+
+- **G1 — FIXED (documentation only)** Removed the unsupported allocation and OpenProcess claims. The cache saves image-name queries after PID validation. Runtime optimization and benchmarking remain separate.
+
+- **D1 — FIXED for CLI tracker ownership** Two Windows trackers originally started on the same database. The process test now verifies rejection through a relative path alias, concurrent reporting, independent databases, startup path output and reacquisition after forced exit. The lock uses the canonical database path. Hard links with distinct names and arbitrary replay by other storage clients remain outside this guard.
+
+### A3 classification
+
+- **B2 — FIXED in automated tests.** A filtered foreground palette left its editor Hidden in the probe test and credited three Visible seconds in the collector test. Shared attribution now focuses the owner exactly once, including when it has no ordinary window. Live rows preserve the original executable stem before the first process refresh. A regular minimized or cloaked foreground window stays Hidden. Unresolved tools receive no focus.
+- **B3 — FIXED for the reproduced selection failures.** An inaccessible first PID hid a resolvable child. A small helper also won over a larger content child by enumeration order. Selection now uses visible frame overlap, then lower PID, and tries each eligible PID at most once. The synthetic resolver tests pass. Child geometry is a heuristic for content ownership.
+- **Test gap 3 — covered.** Added order-sensitive reversed windows, isolated minimized and cloaked foreground covers, negative monitor coordinates, work-area versus full-screen rectangles, one-pixel exposure, edge contact, spanning windows, sibling precedence and background gating. The existing classifier passed these additional geometry tests unchanged.
+- **A4 manual evidence.** Floating tool window attribution passed. A hosted app received focus through a confirmed ApplicationFrameHost frame with one eligible child. Multi-child selection remains covered by automated tests. See [Phase 1 verification](verification-phase1.md) for outcomes and limitations.
+
 ## Verified OK
 
 - **Accounting within a sample.** One map entry per normalized executable wins by Focused > Visible > Hidden > Background. Equal states do not add seconds. Multiple apps may legitimately total more than 60 seconds together. A forward jump flushes the previous minute without manufacturing sleep time. Idle strictly over 300 s skips heavy probes and advances rollover. Exactly 300 s still samples. Failed idle or snapshot calls defer rollover until a later successful step or clean shutdown (core/model.rs:144–154, core/classify.rs:39–99, collector/runner.rs:165–193, collector/aggregator.rs:50–87).
@@ -78,4 +111,26 @@ README.md:20–36 describes the five Phase 1 crates. Root Cargo.toml:3–10 also
 
 - For a short unobserved interval, should the previous state receive credit until the next sample, or should a detected transition split at the midpoint? What gap should count as unknown?
 - Should history stay in the recording time zone or follow the current Windows zone after travel?
-- Should an active tool palette confer focus on its owning app? Should resource samples continue after its last window closes within the minute when background tracking is off?
+- Should resource samples continue after the last window closes within the minute when background tracking is off?
+
+## A5 follow-up
+
+The file-backed reader tests cover a second open writer, newly committed minutes,
+older pruned hours, stale rollups and icon lookup. A v1 fixture tests migration
+to v2 without changing usage. The read-only path uses a single statement for
+a snapshot. Existing reports still use the writer. See [ADR 0001](adr/0001-analytics.md)
+and [deferred items](backlog.md). D2 and D8 remain open.
+
+## A6 follow-up
+
+- **D4 FIXED for the reproduced writes.** A trigger blocked rewriting an
+  unchanged day and reproduced the old report-side write. Both pass now.
+  Schema v3 journals dirty minute keys atomically with source writes. Only
+  affected hours and days are refreshed. See [measurements](perf.md).
+- **D5 FIXED in automated tests.** The shared sink checks calendar maintenance
+  independently of bucket writes. An injected daily rollup error left source
+  minutes intact and retry pruned them after successful rollup.
+- **C2 FIXED for disposable caches.** The 100,000 excluded process fixture
+  now retains zero excluded paths. The two lookup caches have 1,024-entry
+  caps. Outstanding nonzero balances remain accounting state, with no hard
+  bound. See [daemon verification](verification-daemon.md) for soak status.

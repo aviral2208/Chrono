@@ -23,4 +23,7 @@ crossterm = "0.29.0"
 anyhow = "1.0.105"
 chrono = "0.4.46"
 tracing = "0.1.44"
-directories = "6.0.0"
+
+[dev-dependencies]
+# Inject rollup errors on a second connection to the in-memory test database.
+rusqlite = "0.43"

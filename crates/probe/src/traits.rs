@@ -1,6 +1,7 @@
 //! Platform-independent probe traits and error types.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use screentime_core::{BatteryInfo, Hwnd, ProcStats, WindowInfo};
@@ -32,6 +33,11 @@ pub trait WindowProbe {
 
     /// Returns the currently focused foreground window handle, if any.
     fn foreground(&self) -> Result<Option<Hwnd>, ProbeError>;
+
+    /// Returns the executable of a filtered foreground tool, if it is eligible for focus.
+    fn tool_owner(&self, _hwnd: Hwnd) -> Option<PathBuf> {
+        None
+    }
 
     /// Returns how long the user has been idle (no keyboard or mouse input).
     fn idle_time(&self) -> Result<Duration, ProbeError>;
