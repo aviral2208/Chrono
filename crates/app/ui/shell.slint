@@ -107,6 +107,9 @@ export component Sidebar inherits Rectangle {
             clicked => {root.menu();}
         }
         Rectangle { height: T.u; }
+        Btn {label:root.rail ? "" : "Home";left:true; active:root.view==3; height:4.5 * T.u;
+            icon:"M3 10L12 3L21 10V21H15V14H9V21H3Z";clicked=>{root.navigate(3);}
+        }
         for nav[i] in ["Overview","Apps","Activity"]: Btn {
             label: root.rail ? "" : nav; left: true; active: i==root.view;
             height: 4.5 * T.u;

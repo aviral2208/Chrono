@@ -36,6 +36,11 @@ impl Request {
             5 => self.at = instant(ranges.current.start - 1)?,
             6 => self.at = instant(ranges.current.end)?.min(self.today),
             7 => self.at = self.today,
+            31..=34 => {
+                self.at = self.today;
+                self.period = (action - 30) as usize;
+                self.mask = 1;
+            }
             _ => self.mask = (action - 10) as u8,
         }
         self.direction = match self.at.cmp(&previous) {

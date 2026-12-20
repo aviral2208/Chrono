@@ -358,3 +358,20 @@ confusion with teal under simulated red-green deficiencies.
 
 At 150% the minimum 900 × 600 logical client requires 1350 × 900 physical
 pixels. Review captures use Slint scaling, not a Windows monitor change.
+
+## Home and standalone widget idle sample
+
+On 2026-12-20, ran the Windows release executable twice against the isolated
+chrono-review.db fixture with the software renderer at scale 1. Allowed three
+seconds after launch, then sampled working set every five seconds three times
+and compared process TotalProcessorTime over that interval. Each window
+responded to all checks and closed normally.
+
+| Window | Mean working set | CPU time delta |
+| --- | ---: | ---: |
+| Home 1280 × 800 | 34.3 MiB | 0 ms |
+| Widget 320 × 166 | 24.9 MiB | 0 ms |
+
+These short, static samples exclude startup and interaction. The counter can
+miss small amounts of work. Working set includes shared pages. Repeat with a
+live refresh source before drawing battery or long-term memory conclusions.

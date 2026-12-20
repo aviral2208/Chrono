@@ -6,7 +6,7 @@ App rows open a detail drawer. Keep native chrome and single-writer boundaries.
 ## Navigation and wireframes
 
 A 232 px sidebar collapses to 56 below 1000. Open ring and wordmark above
-Search (Ctrl K), Overview, Apps and Activity. Freshness and Settings sit at
+Search (Ctrl K), Home, Overview, Apps and Activity. Freshness and Settings sit at
 the foot. Theme belongs in Settings and the palette. Center the content at
 a maximum 1248 px. Use scroll when space runs out.
 
@@ -53,6 +53,7 @@ and failure guidance. Keep the chart as the single dominant visual.
 
 | Keys | Action |
 | --- | --- |
+| Ctrl+0 | Home |
 | Ctrl+1 through Ctrl+3 | Overview, Apps, Activity |
 | Ctrl+K | Find views and apps, change period or theme |
 | 1 through 5 | Hour, Day, Week, Month, Year |
@@ -110,8 +111,25 @@ Overview composes ScreenTime, DailyAverage, Leader, Battery, TopApps,
 Resources and Highlights from crates/app/ui/modules.slint. The page owns
 layout, navigation and hover state. Modules accept presentation values and
 emit actions. Plot and Trend share the same theme. Modules do not open
-connections or start timers. A future Home layout can reuse these modules
-without keeping the entire Overview mounted.
+connections or start timers. Home opens first. Customize lets you pin or remove modules, drag
+rows or use the arrows, and cycle widths and periods. Done returns to Home.
+The grid preserves order and starts a new row when height changes or a card
+cannot fit. Wide modules have a minimum width of half a row.
+
+The worker saves edits beside the explicit demo database in
+`<database>.home.toml` (version 1). An unreadable or incompatible layout
+is preserved and changes stay in memory. Reset restores the default pins.
+Home shares a report per period, anchored at the fixed demo date. A live
+source would require cache invalidation on new data and date rollover.
+
+## Widget experiment
+
+Append `--widget` to the demo command to run a standalone 320 × 166
+window. Drag its title to move it and click × to exit. Add `--on-top`
+to keep it over other windows. Normal Windows stacking and Show Desktop
+apply by default. There is no shell integration or startup registration.
+The widget reads the fixture once, releases the reader and waits for window
+events. It never constructs the dashboard or starts a refresh timer.
 
 ## Performance and verification
 

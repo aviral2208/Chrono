@@ -19,6 +19,8 @@ screentime-analytics = { path = "../analytics" }
 anyhow = "1.0.105"
 slint = { version = "=1.19.1", features = ["unstable-winit-030"] }
 i-slint-core = { version = "=1.19.1", default-features = false }
+serde = { version = "1.0.230", features = ["derive"] }
+toml = "1.2.3"
 
 [build-dependencies]
 slint-build = "1.19.1"

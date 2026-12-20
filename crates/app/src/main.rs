@@ -3,6 +3,7 @@
 mod activity;
 mod apps;
 mod charts;
+mod home;
 mod motion;
 mod overview;
 mod generated {
@@ -31,7 +32,19 @@ fn patch<T: Clone + PartialEq + 'static>(
     }
 }
 
+fn app_row(a: overview::Row) -> AppRow {
+    AppRow {
+        path: a.path.into(),
+        icon: icon(a.icon.as_ref()),
+        initial: a.name.chars().take(1).collect::<String>().into(),
+        name: a.name.into(),
+        time: a.time.into(),
+        fraction: a.fraction,
+        percent: format!("{:.1}%", 100. * a.fraction).into(),
+    }
+}
 enum Job {
+    Home(home::Edit),
     Overview(Request),
     Day(usize, u64),
     List(Request, String, i32, u64),
@@ -65,9 +78,50 @@ fn main() -> anyhow::Result<()> {
             .renderer_name("software".into())
             .select()?;
     }
+    let today = "2026-12-19T17:35:00+05:30".parse()?;
+    let initial = Request {
+        period: 2,
+        at: today,
+        today,
+        mask: 1,
+        direction: 0,
+        revision: 0,
+    };
+    let flags: Vec<_> = args.collect();
+    let light = flags.iter().any(|arg| arg == "--light");
+    if flags.iter().any(|arg| arg == "--widget") {
+        use slint::winit_030::WinitWindowAccessor;
+        let stats = overview::load(
+            &screentime_storage::Reader::open(&path)?,
+            Request {
+                period: 1,
+                ..initial
+            },
+            &mut overview::Snapshot::default(),
+        )?
+        .summary;
+        let widget = generated::WidgetWindow::new()?;
+        widget.set_stats(stats);
+        widget.set_light(light);
+        widget.set_pinned(flags.iter().any(|arg| arg == "--on-top"));
+        let weak = widget.as_weak();
+        widget.on_drag(move || {
+            if let Some(view) = weak.upgrade() {
+                let _ = view.window().with_winit_window(|w| w.drag_window());
+            }
+        });
+        let weak = widget.as_weak();
+        widget.on_dismiss(move || {
+            if let Some(view) = weak.upgrade() {
+                let _ = view.hide();
+            }
+        });
+        widget.run()?;
+        return Ok(());
+    }
     let ui = OverviewWindow::new()?;
     motion::install(&ui);
-    if args.any(|arg| arg == "--light") {
+    if light {
         ui.set_dark(false);
     }
     if let Ok(size) = std::env::var("CHRONO_PREVIEW_SIZE") {
@@ -76,24 +130,18 @@ fn main() -> anyhow::Result<()> {
                 .set_size(slint::PhysicalSize::new(w.parse()?, h.parse()?));
         }
     }
-    let today = "2026-12-19T17:35:00+05:30".parse()?;
-    let selection = Rc::new(Cell::new(Request {
-        period: 2,
-        at: today,
-        today,
-        mask: 1,
-        direction: 0,
-        revision: 0,
-    }));
+    let selection = Rc::new(Cell::new(initial));
     let (send, receive) = mpsc::channel::<Job>();
     let list_version = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let worker_version = list_version.clone();
     let day_version = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let worker_day = day_version.clone();
     let weak = ui.as_weak();
-    std::thread::Builder::new()
+
+    let worker = std::thread::Builder::new()
         .name("analytics".into())
         .spawn(move || {
+            let mut home = home::Home::new(&path);
             let mut reader: Option<screentime_storage::Reader> = None;
             let mut snapshot = overview::Snapshot::default();
             let mut calendar = activity::Calendar::default();
@@ -101,6 +149,22 @@ fn main() -> anyhow::Result<()> {
             while let Ok(job) = receive.recv() {
                 let q = match job {
                     Job::Overview(q) => q,
+                    Job::Home(edit) => {
+                        if reader.is_none() {
+                            reader = screentime_storage::Reader::open(&path).ok();
+                        }
+                        let data = reader
+                            .as_ref()
+                            .and_then(|db| home.apply(db, initial, edit).ok());
+                        let _ = weak.upgrade_in_event_loop(move |ui| {
+                            ui.set_home_problem(data.is_none());
+                            if let Some(data) = data {
+                                home::present(&ui, data);
+                                ui.set_home_ready(true);
+                            }
+                        });
+                        continue;
+                    }
                     Job::Day(index, version) => {
                         use std::sync::atomic::Ordering;
                         if worker_day.load(Ordering::Relaxed) != version {
@@ -238,19 +302,7 @@ fn main() -> anyhow::Result<()> {
                             if !refresh_apps {
                                 return;
                             }
-                            let apps: Vec<_> = data
-                                .apps
-                                .into_iter()
-                                .map(|a| AppRow {
-                                    path: a.path.into(),
-                                    icon: icon(a.icon.as_ref()),
-                                    initial: a.name.chars().take(1).collect::<String>().into(),
-                                    name: a.name.into(),
-                                    time: a.time.into(),
-                                    fraction: a.fraction,
-                                    percent: format!("{:.1}%", 100. * a.fraction).into(),
-                                })
-                                .collect();
+                            let apps: Vec<_> = data.apps.into_iter().map(app_row).collect();
                             patch(ui.get_apps(), &apps, |m| ui.set_apps(m));
                             ui.invoke_reload();
                         }
@@ -264,6 +316,22 @@ fn main() -> anyhow::Result<()> {
             }
         })?;
     let weak = ui.as_weak();
+    ui.set_reports(Rc::new(slint::VecModel::from(vec![generated::Report::default(); 5])).into());
+    send.send(Job::Home(home::Edit::Load))?;
+    let tx = send.clone();
+    ui.on_edit_home(move |op, a, b| {
+        use home::Edit;
+        let i = a as usize;
+        let edit = match op {
+            1 => Edit::Toggle(i),
+            2 => Edit::Move(i, b as usize),
+            3 => Edit::Period(i, b as usize),
+            4 => Edit::Resize(i, b),
+            5 => Edit::Reset,
+            _ => Edit::Load,
+        };
+        let _ = tx.send(Job::Home(edit));
+    });
     send.send(Job::Overview(selection.get()))?;
     let tx = send.clone();
     let sel = selection.clone();
@@ -294,7 +362,7 @@ fn main() -> anyhow::Result<()> {
         }
         selection.set(q);
         ui.set_revision(q.revision as i32);
-        if action < 10 {
+        if !(10..=25).contains(&action) {
             ui.set_loading(true);
         }
         if send.send(Job::Overview(q)).is_err() {
@@ -303,5 +371,9 @@ fn main() -> anyhow::Result<()> {
         }
     });
     ui.run()?;
+    drop(ui);
+    worker
+        .join()
+        .map_err(|_| anyhow::anyhow!("Analytics worker failed"))?;
     Ok(())
 }

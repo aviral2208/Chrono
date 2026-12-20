@@ -1,0 +1,40 @@
+import {Theme as T} from "theme.slint";
+import {Title,Label,Btn} from "shell.slint";
+import {Summary} from "modules.slint";
+import {Trend} from "plot.slint";
+
+export component WidgetWindow inherits Window {
+    title:"Chrono · Today";
+    no-frame:true;
+    always-on-top:root.pinned;
+    width:320px;height:166px;
+    background:T.surface;
+    default-font-family:"Inter";
+    default-font-size:T.normal;
+    in property <bool> pinned;
+    in property <Summary> stats;
+    in property <bool> light;
+    changed light=>{T.is-dark=!root.light;}
+    callback drag();
+    callback dismiss();
+    Rectangle {
+        border-width:T.hair;border-color:T.border;
+        VerticalLayout {
+            padding:2 * T.u;spacing:T.u;
+            HorizontalLayout {
+                Title {text:"Chrono   ·   Today";horizontal-stretch:1;
+                    TouchArea {mouse-cursor:move;
+                        pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.left {root.drag();}}
+                    }
+                }
+                Btn {label:"×";accessible-label:"Close widget";clicked=>{root.dismiss();}}
+            }
+            Label {text:"Screen time";}
+            HorizontalLayout {spacing:2 * T.u;
+                Title {text:root.stats.hours+"h "+root.stats.minutes+"m";font-size:T.number;}
+                Trend {path:root.stats.spark;horizontal-stretch:1;height:4 * T.u;}
+            }
+            Label {text:root.stats.previous;overflow:elide;color:T.muted;}
+        }
+    }
+}

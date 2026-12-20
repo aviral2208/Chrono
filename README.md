@@ -94,7 +94,9 @@ cargo run --release -p screentime-app -- --db .scratch/chrono-review.db
 
 Use Ctrl+K then L or D for appearance. Chrono animations default to On
 independently of Windows. Toggle them in Appearance for the current session.
-Use Ctrl+1 for Overview, Ctrl+2 for Apps, or Ctrl+3 for Activity.
+Chrono opens on Home (Ctrl+0). Choose Customize to arrange modules. Append
+`--widget` to the demo command for a standalone snapshot, optionally with
+`--on-top`. Use Ctrl+1 for Overview, Ctrl+2 for Apps, or Ctrl+3 for Activity.
 Press / to find applications by name or path. Select a column to sort and
 an app to inspect its resource history. Escape closes the detail drawer.
 Activity shows 365 local dates. Pick a date to view simultaneous app lanes.

@@ -1,3 +1,5 @@
+export {WidgetWindow} from "widget.slint";
+import {Home,HomeSlot,Report} from "home.slint";
 import {Activity,DateCell,Lane} from "activity.slint";
 import {Applications,AppItem,DetailPanel,DetailStats,Sample} from "apps.slint";
 import {Theme as T} from "theme.slint";
@@ -30,7 +32,14 @@ export component OverviewWindow inherits Window {
     in property <bool> problem;
     in property <bool> loading: true;
     callback action(int);
-    in-out property <int> view;
+    in-out property <int> view:3;
+    in property <[HomeSlot]> slots;
+    in property <[Report]> reports;
+    in property <[bool]> pinned;
+    in property <bool> home-ready;
+    in property <bool> home-warning;
+    in property <bool> home-problem;
+    callback edit-home(int,int,int);
     in property <[DateCell]> dates;
     in property <[Lane]> lanes;
     in property <[string]> hours;
@@ -106,6 +115,8 @@ export component OverviewWindow inherits Window {
             if e.modifiers.control && e.text=="1" {root.go(0);return accept;}
             if e.modifiers.control && e.text=="2" {root.go(1);return accept;}
             if e.modifiers.control && e.text=="3" {root.go(2);return accept;}
+            if e.modifiers.control && e.text=="0" {root.go(3);return accept;}
+            if root.view==3 && e.text!="/" {return reject;}
             if root.view==2 {
                 if e.text==Key.LeftArrow {root.choose(root.day - 1);return accept;}
                 if e.text==Key.RightArrow {root.choose(root.day+1);return accept;}
@@ -127,8 +138,18 @@ export component OverviewWindow inherits Window {
             day:root.day;problem:root.day-problem;
             choose(index)=>{root.choose(index);}
         }
+        if root.view==3: Home {
+            slots:root.slots; reports:root.reports;pinned:root.pinned;
+            ready:root.home-ready;warning:root.home-warning;problem:root.home-problem;
+            edit(op,a,b)=>{root.edit-home(op,a,b);}
+            explain(msg)=>{root.notify(msg);}
+            browse(period,path,icon)=>{
+                root.all=false;root.action(30+period);root.go(1);
+                if path!="" {root.show-app(path,icon);}
+            }
+        }
         ScrollView {
-            visible:root.view!=2;
+            visible:root.view<2;
             horizontal-scrollbar-policy: always-off;
             content-width: self.visible-width;
             content-height: root.view==1 ? self.visible-height : max(self.visible-height,90 * T.u);

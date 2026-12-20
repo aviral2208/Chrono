@@ -1,0 +1,111 @@
+import {Theme as T} from "theme.slint";
+import {ScrollView} from "std-widgets.slint";
+import {Label,Title,Panel,Btn} from "shell.slint";
+import {Plot,Bucket} from "plot.slint";
+import {AppRow,Summary,ScreenTime,DailyAverage,Leader,Battery,TopApps,Resources,Highlights} from "modules.slint";
+
+export struct HomeSlot {kind:int,col:int,top:int,span:int,units:int,period:int}
+export struct Report {summary:Summary,apps:[AppRow],bars:[Bucket],ticks:[string]}
+
+export component Home inherits Rectangle {
+    in property <[HomeSlot]> slots;
+    in property <[Report]> reports;
+    in property <[bool]> pinned;
+    in property <bool> ready;
+    in property <bool> warning;
+    in property <bool> problem;
+    callback edit(int,int,int);
+    callback explain(string);
+    callback browse(int,string,image);
+    private property <bool> editing;
+    private property <[string]> names:["Screen time","Daily average","Most used","Battery","Usage chart","Top apps","Resources","Highlights"];
+    private property <[string]> periods:["","Today","This week","This month","This year"];
+    private property <length> gap:2 * T.u;
+    private property <HomeSlot> last:slots[max(0,slots.length - 1)];
+    HorizontalLayout {
+        width:min(T.limit,parent.width - 6 * T.u);height:4 * T.u;y:3.5 * T.u;spacing:T.u;
+        Title {text:root.editing ? "Customize Home" : "Home";font-size:3 * T.u;}
+        Label {horizontal-stretch:1;overflow:elide;
+            text:root.problem ? "Unable to load Home" : root.warning ? "Changes are temporary. Check layout file." :
+                !root.ready ? "Loading…" : root.editing ? "Drag rows to reorder. Changes save automatically." : "Saturday, 19 December";}
+        if root.problem: Btn {label:"Retry";clicked=>{root.edit(0,0,0);}}
+        if root.editing: Btn {label:"Reset";clicked=>{root.edit(5,0,0);}}
+        Btn {width:13 * T.u;label:root.editing ? "Done" : "Customize";outline:true;active:root.editing;disabled:!root.ready;
+            clicked=>{root.editing=!root.editing;}}
+    }
+    if root.ready && !root.editing && root.slots.length==0: Label {text:"Choose Customize to pin your first module.";horizontal-alignment:center;}
+    if root.ready && !root.editing && root.slots.length>0: ScrollView {
+        y:11 * T.u;height:root.height - self.y;
+        horizontal-scrollbar-policy:always-off;content-width:self.visible-width;
+        content-height:max(self.visible-height,(root.last.top+root.last.units+2) * T.u);
+        grid := Rectangle {
+            width:min(T.limit,root.width - 6 * T.u);y:0px;x:(root.width - self.width)/2;
+            for slot[i] in root.slots: Panel {
+                x:(grid.width+root.gap)*slot.col/4;y:slot.top * T.u;
+                width:(grid.width+root.gap)*slot.span/4 - root.gap;height:slot.units * T.u - root.gap;
+                property <Report> data:root.reports[slot.period];
+                property <Summary> stats:data.summary;
+                Label {x:2 * T.u;y:T.u;height:3 * T.u;color:T.link;
+                    text:(slot.kind==4 ? "Focused time   ·   " : "")+root.periods[slot.period];}
+                Rectangle {
+                    x:2 * T.u;y:5 * T.u;width:parent.width - 4 * T.u;height:parent.height - 7 * T.u;
+                    property <Summary> stats:parent.stats;
+                    property <[AppRow]> rows:parent.data.apps;
+                    if slot.kind==0: ScreenTime {summary:parent.stats;compact:parent.width<300px;explain=>{root.explain(parent.stats.previous);}}
+                    if slot.kind==1: DailyAverage {summary:parent.stats;period:slot.period;}
+                    if slot.kind==2: Leader {apps:parent.rows;}
+                    if slot.kind==3: Battery {summary:parent.stats;explain=>{root.explain("Battery estimates use CPU share.");}}
+                    if slot.kind==4: Plot {bars:root.reports[slot.period].bars;ticks:root.reports[slot.period].ticks;
+                        ceiling:parent.stats.ceiling;average:parent.stats.average;mean:parent.stats.mean;}
+                    if slot.kind==5: TopApps {apps:parent.rows;compact:parent.width<430px;selected:-1;hovered-row:-1;
+                        view-all=>{root.browse(slot.period,"",parent.rows[0].icon);} show-app(path,icon)=>{root.browse(slot.period,path,icon);}}
+                    if slot.kind==6: Resources {summary:parent.stats;explain=>{root.explain("GPU telemetry is unavailable in this build.");}}
+                    if slot.kind==7: Highlights {summary:parent.stats;}
+                }
+            }
+        }
+    }
+    if root.editing: ScrollView {
+        y:11 * T.u;height:root.height - self.y;
+        horizontal-scrollbar-policy:always-off;content-width:self.visible-width;
+        content-height:max(self.visible-height,68 * T.u);
+        editor := Rectangle {
+            width:min(T.limit,root.width - 6 * T.u);y:0px;x:(root.width - self.width)/2;
+            property <length> start:27 * T.u;
+            Title {x:0px;y:0px;height:5 * T.u;text:"Modules";}
+            Title {x:editor.start;y:0px;height:5 * T.u;text:"Pinned";}
+            for name[k] in root.names: Btn {
+                x:0px;y:(6+k*7)*T.u;width:24 * T.u;height:6 * T.u;left:true;
+                active:root.pinned[k];label:(self.active ? "−   " : "+   ")+name;
+                clicked=>{root.edit(1,k,0);}
+            }
+            for pin[i] in root.slots: Rectangle {
+                property <length> step:7 * T.u;
+                property <length> offset:drag.pressed ? clamp(drag.mouse-y - drag.pressed-y,-i*self.step,(root.slots.length - 1 - i)*self.step) : 0px;
+                x:editor.start;y:6 * T.u+i*self.step;
+                z:drag.pressed ? 2 : 0;
+                width:editor.width - self.x;height:6 * T.u;
+                Panel {y:parent.offset;
+                    border-color:drag.pressed ? T.link : T.border;
+                    HorizontalLayout {
+                        padding:T.u;spacing:T.u;
+                        Label {text:"≡   "+root.names[pin.kind];horizontal-stretch:1;overflow:elide;color:T.ink;}
+                        Btn {label:root.periods[pin.period];outline:true;width:14 * T.u;clicked=>{root.edit(3,i,pin.period==4 ? 1 : pin.period+1);}}
+                        Btn {label:pin.span==4 ? "Full" : pin.span==2 ? "Half" : "Quarter";outline:true;width:11 * T.u;
+                            clicked=>{root.edit(4,i,pin.span==4 ? (pin.kind>=4 ? 2 : 1) : pin.span*2);}}
+                        Btn {label:"↑";disabled:i==0;clicked=>{root.edit(2,i,i - 1);}}
+                        Btn {label:"↓";disabled:i==root.slots.length - 1;clicked=>{root.edit(2,i,i+1);}}
+                    }
+                }
+                drag := TouchArea {
+                    x:0px;width:parent.width - 40 * T.u;mouse-cursor:move;
+                    pointer-event(e)=>{
+                        if e.kind==PointerEventKind.up && e.button==PointerEventButton.left {
+                            root.edit(2,i,clamp(i+round((self.mouse-y - self.pressed-y)/parent.step),0,root.slots.length - 1));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
