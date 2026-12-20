@@ -109,8 +109,10 @@ Focus the chart and press Left or Right to inspect buckets. Daily averages
 include observed zero days and exclude missing days. The optional stack
 counts simultaneous applications separately. The battery estimate is in Wh.
 
-The preview reads on demand and has no live tracking connection.
-Home, full Settings and the command palette are deferred. The existing package,
+Open Settings with Ctrl+, to adjust the application and desktop widget.
+A running tray daemon using the same database exposes pause and background
+controls for its current session. The dashboard still shows fixed demo data.
+Settings never start collection or change Windows startup. The existing package,
 executable, storage and Windows startup identifiers remain unchanged.
 
 ## Windows daemon

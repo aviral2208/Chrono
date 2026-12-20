@@ -21,6 +21,8 @@ slint = { version = "=1.19.1", features = ["unstable-winit-030"] }
 i-slint-core = { version = "=1.19.1", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
 toml = "1.2.3"
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm"] }
+screentime-daemon = { version = "0.1.0", path = "../daemon" }
 
 [build-dependencies]
 slint-build = "1.19.1"

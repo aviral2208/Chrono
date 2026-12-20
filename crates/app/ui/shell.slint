@@ -89,15 +89,7 @@ export component Sidebar inherits Rectangle {
         HorizontalLayout {
             height: 4 * T.u; spacing: T.u;
             padding-left: root.rail ? T.u : 1.5 * T.u;
-            Rectangle {
-                width: 3 * T.u;
-                Path {
-                    width: parent.width; height: self.width; y: T.u/2;
-                    viewbox-width: 24; viewbox-height: 24;
-                    commands: "M20 7 A9.5 9.5 0 1 0 21.5 12 M12 6 V12 L16 14";
-                    stroke: T.accent; stroke-width: 2.7 * T.hair;
-                }
-            }
+            Image {source:@image-url("../../chrono.svg");width:3 * T.u;height:self.width;y:T.u/2;}
             if !root.rail: Title { text: "Chrono"; font-size: T.heading; horizontal-stretch: 1; }
         }
         Rectangle { height: T.u; }
@@ -122,6 +114,6 @@ export component Sidebar inherits Rectangle {
             Rectangle { width: T.u; Rectangle { width: T.u; height: T.u; y: 1.5 * T.u; border-radius: T.u/2; background: T.slate; } }
             if !root.rail: Label { text: "Demo  ·  Offline"; color: T.muted; horizontal-stretch: 1; }
         }
-        Btn { left: true; label: root.rail ? "" : "Settings"; icon: "M2 7H8 M12 7H22 M2 17H13 M17 17H22 M8 4H12V10H8Z M13 14H17V20H13Z"; clicked=>{root.menu();} }
+        Btn { left: true; label: root.rail ? "" : "Settings";active:root.view==4; icon: "M2 7H8 M12 7H22 M2 17H13 M17 17H22 M8 4H12V10H8Z M13 14H17V20H13Z"; clicked=>{root.navigate(4);} }
     }
 }

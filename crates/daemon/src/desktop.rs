@@ -66,6 +66,7 @@ pub(crate) struct Desktop {
     hwnd: HWND,
     tray: Option<Tray>,
     status: Status,
+    key: HSTRING,
 }
 /// Wakes the event loop on worker exit, including panic unwinding.
 pub(crate) struct Completion(usize);
@@ -119,6 +120,7 @@ impl Desktop {
                 hwnd,
                 tray: None,
                 status: Status::default(),
+                key: screentime_daemon::key(&folder)?,
             };
             WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION)?;
             window
@@ -151,7 +153,16 @@ impl Desktop {
     }
     pub(crate) fn pump(&mut self, tx: &Sender<Control>) -> Result<()> {
         let mut msg = MSG::default();
+        let mut published = 0;
         loop {
+            let flags = self.status.flags();
+            if flags != published {
+                // SAFETY: Store scalar state on our own HWND. Remove before destruction.
+                unsafe {
+                    SetPropW(self.hwnd, &self.key, Some(HANDLE(flags as *mut _)))?;
+                }
+                published = flags;
+            }
             // SAFETY: The MSG out-parameter is live for the duration of the blocking call.
             match unsafe { GetMessageW(&mut msg, None, 0, 0) }.0 {
                 -1 => anyhow::bail!("desktop message loop failed"),
@@ -159,6 +170,18 @@ impl Desktop {
                 _ => {}
             }
             match msg.message {
+                screentime_daemon::CONFIGURE if msg.hwnd == self.hwnd => {
+                    let on = msg.lParam.0 != 0;
+                    let cmd = match msg.wParam.0 {
+                        screentime_daemon::PAUSED => Control::Set(Reason::Manual, on),
+                        screentime_daemon::BACKGROUND => Control::Background(on),
+                        _ => continue,
+                    };
+                    self.status.send(tx, cmd)?;
+                    if let Some(tray) = &mut self.tray {
+                        tray.update(&self.status, false)?;
+                    }
+                }
                 HEALTH => {
                     self.status.storage_failed = msg.wParam.0 != 0;
                     if let Some(t) = &mut self.tray {
@@ -207,6 +230,7 @@ impl Drop for Desktop {
         // SAFETY: The window is owned by this thread until teardown.
         unsafe {
             let _ = WTSUnRegisterSessionNotification(self.hwnd);
+            let _ = RemovePropW(self.hwnd, &self.key);
             let _ = DestroyWindow(self.hwnd);
         }
     }

@@ -3,9 +3,11 @@
 mod activity;
 mod apps;
 mod charts;
+mod desktop;
 mod home;
 mod motion;
 mod overview;
+mod settings;
 mod generated {
     #![allow(missing_docs, clippy::all, clippy::unwrap_used, clippy::expect_used)]
     slint::include_modules!();
@@ -90,7 +92,6 @@ fn main() -> anyhow::Result<()> {
     let flags: Vec<_> = args.collect();
     let light = flags.iter().any(|arg| arg == "--light");
     if flags.iter().any(|arg| arg == "--widget") {
-        use slint::winit_030::WinitWindowAccessor;
         let stats = overview::load(
             &screentime_storage::Reader::open(&path)?,
             Request {
@@ -100,30 +101,16 @@ fn main() -> anyhow::Result<()> {
             &mut overview::Snapshot::default(),
         )?
         .summary;
-        let widget = generated::WidgetWindow::new()?;
-        widget.set_stats(stats);
-        widget.set_light(light);
-        widget.set_pinned(flags.iter().any(|arg| arg == "--on-top"));
-        let weak = widget.as_weak();
-        widget.on_drag(move || {
-            if let Some(view) = weak.upgrade() {
-                let _ = view.window().with_winit_window(|w| w.drag_window());
-            }
-        });
-        let weak = widget.as_weak();
-        widget.on_dismiss(move || {
-            if let Some(view) = weak.upgrade() {
-                let _ = view.hide();
-            }
-        });
-        widget.run()?;
-        return Ok(());
+        return settings::standalone(
+            &path,
+            stats,
+            light,
+            flags.iter().any(|arg| arg == "--on-top"),
+        );
     }
     let ui = OverviewWindow::new()?;
     motion::install(&ui);
-    if light {
-        ui.set_dark(false);
-    }
+    settings::install(&ui, &path, light)?;
     if let Ok(size) = std::env::var("CHRONO_PREVIEW_SIZE") {
         if let Some((w, h)) = size.split_once('x') {
             ui.window()

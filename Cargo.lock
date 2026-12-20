@@ -4255,11 +4255,13 @@ dependencies = [
  "i-slint-core",
  "screentime-analytics",
  "screentime-core",
+ "screentime-daemon",
  "screentime-storage",
  "serde",
  "slint",
  "slint-build",
  "toml",
+ "windows 0.101.0",
 ]
 
 [[package]]
@@ -4310,6 +4312,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "clap",
+ "resvg",
  "screentime-collector",
  "screentime-core",
  "screentime-probe",

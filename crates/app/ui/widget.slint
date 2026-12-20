@@ -3,38 +3,47 @@ import {Title,Label,Btn} from "shell.slint";
 import {Summary} from "modules.slint";
 import {Trend} from "plot.slint";
 
-export component WidgetWindow inherits Window {
-    title:"Chrono · Today";
-    no-frame:true;
-    always-on-top:root.pinned;
-    width:320px;height:166px;
-    background:T.surface;
-    default-font-family:"Inter";
-    default-font-size:T.normal;
-    in property <bool> pinned;
+export struct Preferences {enabled:bool,top:bool,px:int,py:int,metric:int,chart:bool,comparison:bool}
+
+export component WidgetCard inherits Rectangle {
+    in property <Preferences> prefs;
     in property <Summary> stats;
-    in property <bool> light;
-    changed light=>{T.is-dark=!root.light;}
+    in property <bool> preview;
     callback drag();
     callback dismiss();
-    Rectangle {
-        border-width:T.hair;border-color:T.border;
-        VerticalLayout {
-            padding:2 * T.u;spacing:T.u;
-            HorizontalLayout {
-                Title {text:"Chrono   ·   Today";horizontal-stretch:1;
-                    TouchArea {mouse-cursor:move;
-                        pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.left {root.drag();}}
-                    }
+    callback open-dashboard();
+    background:T.surface;border-width:T.hair;border-color:T.border;
+    VerticalLayout {
+        padding:2 * T.u;spacing:T.u;
+        HorizontalLayout {spacing:T.u;
+            Image {source:@image-url("../../chrono.svg");width:3 * T.u;height:self.width;y:T.u/2;}
+            Title {text:"Chrono   ·   Today";horizontal-stretch:1;
+                TouchArea {enabled:!root.preview;mouse-cursor:move;
+                    pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.left {root.drag();}}
                 }
-                Btn {label:"×";accessible-label:"Close widget";clicked=>{root.dismiss();}}
             }
-            Label {text:"Screen time";}
-            HorizontalLayout {spacing:2 * T.u;
-                Title {text:root.stats.hours+"h "+root.stats.minutes+"m";font-size:T.number;}
-                Trend {path:root.stats.spark;horizontal-stretch:1;height:4 * T.u;}
-            }
-            Label {text:root.stats.previous;overflow:elide;color:T.muted;}
+            if !root.preview: Btn {label:"↗";accessible-label:"Open Chrono";clicked=>{root.open-dashboard();}}
+            if !root.preview: Btn {label:"×";accessible-label:"Close widget";clicked=>{root.dismiss();}}
         }
+        Label {text:["Screen time","CPU usage","Memory usage"][root.prefs.metric];}
+        HorizontalLayout {spacing:2 * T.u;
+            Title {text:[root.stats.hours+"h "+root.stats.minutes+"m",root.stats.cpu,root.stats.ram][root.prefs.metric];font-size:T.number;horizontal-stretch:1;}
+            if root.prefs.chart: Trend {path:[root.stats.spark,root.stats.cpu-line,root.stats.ram-line][root.prefs.metric];width:14 * T.u;height:4 * T.u;}
+        }
+        if root.prefs.comparison: Label {text:root.prefs.metric==0 ? root.stats.previous : "Screen time   "+root.stats.hours+"h "+root.stats.minutes+"m";overflow:elide;color:T.muted;}
     }
+}
+
+export component WidgetWindow inherits Window {
+    title:"Chrono · Today";icon:@image-url("../../chrono.svg");
+    no-frame:true;
+    width:320px;height:166px;background:T.surface;
+    default-font-family:"Inter";default-font-size:T.normal;
+    in property <Preferences> prefs;
+    in property <Summary> stats;
+    in-out property <bool> dark <=> T.is-dark;
+    callback drag();
+    callback dismiss();
+    callback open-dashboard();
+    WidgetCard {prefs:root.prefs;stats:root.stats;drag=>{root.drag();}dismiss=>{root.dismiss();}open-dashboard=>{root.open-dashboard();}}
 }

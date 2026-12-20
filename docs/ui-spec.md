@@ -18,7 +18,7 @@ a maximum 1248 px. Use scroll when space runs out.
 | Lower | Weighted CPU and memory trends, GPU availability ∣ three factual highlights |
 | Apps | Search and sort virtual rows, open App Detail as a slide-over from any app row |
 | Activity | Rolling year heatmap and day timeline with measured bucket precision |
-| Settings (later) | Appearance, tracking guidance, data and export, About |
+| Settings | Appearance, tray daemon, desktop widget |
 
 Screen time counts focused seconds. Use the same unfiltered denominator for
 shares and the KPI. Exclude future buckets and missing observations from
@@ -63,13 +63,13 @@ and failure guidance. Keep the chart as the single dominant visual.
 | Esc | Dismiss top overlay or panel and restore focus |
 
 Preserve text editing and local arrow navigation. Settings is reachable by
-Tab and palette. Keep focus visible when virtual rows scroll.
+Tab or Ctrl+,. Keep focus visible when virtual rows scroll.
 
 ## Desktop review build
 
 Run the [synthetic preview](../README.md#chrono-desktop-preview). A fixed
 clock and an offline label keep the historical fixture separate from live
-tracking. Settings and Ctrl+K open only the appearance choices. Press / to search Apps by name or executable path. Enter opens the first
+tracking. Ctrl+K opens quick appearance choices. Press / to search Apps by name or executable path. Enter opens the first
 match and Esc closes the drawer. Sort by a column, then activate it again
 to reverse the order. Missing values sort last. The list virtualizes rows
 and requests icons on demand. Activity uses a rolling local calendar with separate styles for absent days
@@ -122,14 +122,29 @@ is preserved and changes stay in memory. Reset restores the default pins.
 Home shares a report per period, anchored at the fixed demo date. A live
 source would require cache invalidation on new data and date rollover.
 
-## Widget experiment
+## Settings and widget
 
-Append `--widget` to the demo command to run a standalone 320 × 166
-window. Drag its title to move it and click × to exit. Add `--on-top`
-to keep it over other windows. Normal Windows stacking and Show Desktop
-apply by default. There is no shell integration or startup registration.
-The widget reads the fixture once, releases the reader and waits for window
-events. It never constructs the dashboard or starts a refresh timer.
+Application preferences and the managed widget persist in
+`<database>.settings.toml`. The dashboard and widget share one process and
+the same daily snapshot. Closing the dashboard leaves an enabled widget running.
+Use the widget arrow to reopen Chrono and × to disable the widget.
+
+The tray section contacts the running coordinator for the same canonical
+database. Commands affect manual pause and background tracking for this
+session. Session lock, sleep and disconnect remain independent. No task
+starts a tracker automatically. Status is refreshed while Settings is open.
+
+Wallpaper mode uses a normal bottom-of-stack tool window. Once per second
+it checks for visible maximized windows on its monitor, skipping minimized
+and cloaked windows. This is independent of Explorer's wallpaper surface.
+Always on top uses the topmost window band. Position is the upper left in
+physical pixels across the virtual desktop. Negative coordinates are valid.
+Move or drag by the title. Coordinates are constrained to a monitor work area.
+
+Choose screen time, CPU or memory and toggle chart and secondary line
+independently. The preview shares the widget component. The separate
+`--widget` command remains a standalone snapshot for diagnostics, with
+`--on-top` as an optional override. It reads the settings once on startup.
 
 ## Performance and verification
 

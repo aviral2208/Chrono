@@ -240,15 +240,15 @@ impl Home {
             }
         }
         let mut reports = Vec::new();
-        for pin in &self.layout.pins {
-            if self.cached.contains(&pin.period) || reports.iter().any(|(p, _)| *p == pin.period) {
+        for period in std::iter::once(1).chain(self.layout.pins.iter().map(|pin| pin.period)) {
+            if self.cached.contains(&period) || reports.iter().any(|(p, _)| *p == period) {
                 continue;
             }
-            q.period = pin.period;
+            q.period = period;
             q.at = q.today;
             q.mask = 1;
             let result = overview::load(db, q, &mut Snapshot::default())?;
-            reports.push((pin.period, result));
+            reports.push((period, result));
         }
         self.cached
             .extend(reports.iter().map(|(period, _)| *period));
@@ -263,6 +263,9 @@ pub(crate) fn present(ui: &crate::generated::OverviewWindow, data: Update) {
     use slint::Model;
     let model = ui.get_reports();
     for (period, dashboard) in data.reports {
+        if period == 1 {
+            ui.set_today_stats(dashboard.summary.clone());
+        }
         let labels: Vec<slint::SharedString> =
             dashboard.ticks.into_iter().map(Into::into).collect();
         let apps: Vec<_> = dashboard.apps.into_iter().map(crate::app_row).collect();

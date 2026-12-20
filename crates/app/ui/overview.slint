@@ -1,3 +1,5 @@
+import {Settings} from "settings.slint";
+import {Preferences} from "widget.slint";
 export {WidgetWindow} from "widget.slint";
 import {Home,HomeSlot,Report} from "home.slint";
 import {Activity,DateCell,Lane} from "activity.slint";
@@ -8,10 +10,25 @@ import {Plot,Bucket} from "plot.slint";
 import {ScrollView} from "std-widgets.slint";
 import { AppRow, Summary, ScreenTime, DailyAverage, Leader, Battery, TopApps, Resources, Highlights } from "modules.slint";
 export component OverviewWindow inherits Window {
-    title: "Chrono"; min-width: T.min-w; min-height: T.min-h;
+    icon:@image-url("../../chrono.svg");title: "Chrono"; min-width: T.min-w; min-height: T.min-h;
     preferred-width: 160 * T.u; preferred-height: 100 * T.u;
     default-font-family: "Inter"; default-font-size: T.normal; background: T.bg;
     in property <Summary> summary;
+    in property <Summary> today-stats;
+    in-out property <Preferences> prefs;
+    in property <string> tracking-status;
+    in property <bool> connected;
+    in property <bool> paused;
+    in property <bool> background-on;
+    callback command(int,bool);
+    callback place(string,string);
+    callback configure();
+    callback refresh-widget();
+    changed today-stats=>{refresh-widget();}
+    changed prefs=>{configure();}
+    changed dark=>{configure();}
+    public function warn(msg:string){notify(msg);}
+    Timer {running:root.view==4;interval:1200ms;triggered=>{root.command(0,false);}}
     in property <[Bucket]> bars;
     in property <[string]> ticks;
     in property <[AppRow]> apps;
@@ -72,6 +89,7 @@ export component OverviewWindow inherits Window {
         drawer=false; focus.focus();
         if dest==2 && (dates.length==0 || day-problem) {choose(day);}
         view=dest;
+        if dest==4 {command(0,false);}
         reload();
     }
     function show-app(path:string,icon:image){
@@ -79,7 +97,7 @@ export component OverviewWindow inherits Window {
     }
     in-out property <bool> reduced <=> T.reduce-motion;
     callback motion-changed(bool);
-    changed reduced => {motion-changed(reduced);}
+    changed reduced => {motion-changed(reduced);configure();}
     private property <bool> rail;
     changed width => { rail = self.width<T.breakpoint; }
     in-out property <bool> dark <=> T.is-dark;
@@ -116,6 +134,8 @@ export component OverviewWindow inherits Window {
             if e.modifiers.control && e.text=="2" {root.go(1);return accept;}
             if e.modifiers.control && e.text=="3" {root.go(2);return accept;}
             if e.modifiers.control && e.text=="0" {root.go(3);return accept;}
+            if e.modifiers.control && e.text=="," {root.go(4);return accept;}
+            if root.view==4 {return reject;}
             if root.view==3 && e.text!="/" {return reject;}
             if root.view==2 {
                 if e.text==Key.LeftArrow {root.choose(root.day - 1);return accept;}
@@ -137,6 +157,12 @@ export component OverviewWindow inherits Window {
             title:root.day-title;total:root.day-total;coarse:root.coarse;busy:root.day-busy;
             day:root.day;problem:root.day-problem;
             choose(index)=>{root.choose(index);}
+        }
+        if root.view==4: Settings {
+            prefs <=> root.prefs;stats:root.today-stats;status:root.tracking-status;
+            connected:root.connected;paused:root.paused;background-on:root.background-on;
+            command(field,on)=>{root.command(field,on);}
+            place(x,y)=>{root.place(x,y);}
         }
         if root.view==3: Home {
             slots:root.slots; reports:root.reports;pinned:root.pinned;

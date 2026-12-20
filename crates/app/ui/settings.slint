@@ -1,0 +1,96 @@
+import {Theme as T} from "theme.slint";
+import {Label,Title,Panel,Btn} from "shell.slint";
+import {Summary} from "modules.slint";
+import {Preferences,WidgetCard} from "widget.slint";
+import {ScrollView} from "std-widgets.slint";
+
+component Coordinate inherits Panel {
+    in property <string> axis;
+    in-out property <string> value;
+    callback submit();
+    width:12 * T.u;height:4 * T.u;
+    border-color:field.has-focus ? T.accent : T.border;
+    Label {x:T.u;text:root.axis;color:T.muted;}
+    field := TextInput {x:3.5 * T.u;width:parent.width - 4 * T.u;
+        single-line:true;vertical-alignment:center;color:T.ink;
+        text <=> root.value;accepted=>{root.submit();}}
+}
+
+export component Settings inherits ScrollView {
+    in-out property <Preferences> prefs;
+    in property <Summary> stats;
+    in property <string> status;
+    in property <bool> connected;
+    in property <bool> paused;
+    in property <bool> background-on;
+    callback command(int,bool);
+    callback place(string,string);
+    private property <string> pos-x:prefs.px;
+    private property <string> pos-y:prefs.py;
+    changed prefs=>{pos-x=prefs.px;pos-y=prefs.py;}
+    horizontal-scrollbar-policy:always-off;content-width:self.visible-width;
+    content-height:max(self.visible-height,86 * T.u);
+    body := Rectangle {
+        width:min(120 * T.u,root.width - 6 * T.u);x:(root.width - self.width)/2;y:0px;
+        Title {x:0px;y:0px;height:11 * T.u;text:"Settings";font-size:3 * T.u;}
+        Panel {y:11 * T.u;height:16 * T.u;
+            VerticalLayout {padding:2 * T.u;spacing:T.u;
+                Title {text:"Application";}
+                HorizontalLayout {spacing:T.u;
+                    Label {text:"Theme";horizontal-stretch:1;}
+                    Btn {label:"Dark";active:T.is-dark;clicked=>{T.is-dark=true;}}
+                    Btn {label:"Light";active:!T.is-dark;clicked=>{T.is-dark=false;}}
+                    Rectangle {width:3 * T.u;}
+                    Label {text:"Animations";}
+                    Btn {label:T.reduce-motion ? "Off" : "On";active:!T.reduce-motion;outline:true;clicked=>{T.reduce-motion=!T.reduce-motion;}}
+                }
+            }
+        }
+        Panel {y:29 * T.u;height:16 * T.u;
+            VerticalLayout {padding:2 * T.u;spacing:T.u;
+                HorizontalLayout {spacing:2 * T.u;
+                    Title {text:"Tray daemon";}
+                    Label {text:root.status;color:root.connected ? T.teal : T.muted;horizontal-stretch:1;}
+                }
+                HorizontalLayout {spacing:T.u;
+                    Label {text:"Tracking";horizontal-stretch:1;}
+                    Btn {label:root.paused ? "Resume" : "Pause";disabled:!root.connected;outline:true;clicked=>{root.command(2,!root.paused);}}
+                    Rectangle {width:3 * T.u;}
+                    Label {text:"Background apps";}
+                    Btn {label:!root.connected ? "—" : root.background-on ? "On" : "Off";active:root.background-on;disabled:!root.connected;outline:true;clicked=>{root.command(4,!root.background-on);}}
+                }
+            }
+        }
+        Panel {y:47 * T.u;height:36 * T.u;
+            HorizontalLayout {padding:2 * T.u;spacing:2 * T.u;
+                VerticalLayout {spacing:T.u;horizontal-stretch:1;
+                    HorizontalLayout {
+                        Title {text:"Desktop widget";horizontal-stretch:1;}
+                        Btn {label:root.prefs.enabled ? "Enabled" : "Enable";active:root.prefs.enabled;outline:true;clicked=>{root.prefs.enabled=!root.prefs.enabled;}}
+                    }
+                    HorizontalLayout {spacing:T.u;
+                        Btn {label:"Wallpaper";active:!root.prefs.top;clicked=>{root.prefs.top=false;}}
+                        Btn {label:"Always on top";active:root.prefs.top;clicked=>{root.prefs.top=true;}}
+                    }
+                    Label {text:root.prefs.top ? "Stays above other windows." : "Hides when an app is maximized on this display.";color:T.muted;font-size:T.caption;}
+                    HorizontalLayout {spacing:T.u;alignment:start;
+                        Coordinate {axis:"X";value <=> root.pos-x;submit=>{root.place(root.pos-x,root.pos-y);}}
+                        Coordinate {axis:"Y";value <=> root.pos-y;submit=>{root.place(root.pos-x,root.pos-y);}}
+                        Btn {label:"Move";outline:true;clicked=>{root.place(root.pos-x,root.pos-y);}}
+                    }
+                    HorizontalLayout {spacing:T.u;
+                        for name[i] in ["Screen time","CPU","Memory"]: Btn {label:name;active:root.prefs.metric==i;clicked=>{root.prefs.metric=i;}}
+                    }
+                    HorizontalLayout {spacing:T.u;
+                        Btn {label:"Trend";active:root.prefs.chart;outline:true;clicked=>{root.prefs.chart=!root.prefs.chart;}}
+                        Btn {label:root.prefs.metric==0 ? "Previous period" : "Screen time";active:root.prefs.comparison;outline:true;clicked=>{root.prefs.comparison=!root.prefs.comparison;}}
+                    }
+                }
+                VerticalLayout {width:320px;alignment:center;spacing:T.u;
+                    Label {text:"Preview";height:3 * T.u;color:T.muted;}
+                    WidgetCard {preview:true;height:166px;stats:root.stats;prefs:root.prefs;}
+                }
+            }
+        }
+    }
+}

@@ -34,6 +34,23 @@ impl Status {
         }
         Ok(())
     }
+    pub(crate) fn flags(&self) -> usize {
+        use screentime_daemon::*;
+        let mut bits = 1;
+        if self.blocks.contains(&Reason::Manual) {
+            bits |= PAUSED;
+        }
+        if self.background {
+            bits |= BACKGROUND;
+        }
+        if self.blocks.iter().any(|b| *b != Reason::Manual) {
+            bits |= SUSPENDED;
+        }
+        if self.storage_failed {
+            bits |= RETRY;
+        }
+        bits
+    }
     pub(crate) fn text(&self) -> &'static str {
         if self.storage_failed {
             return "Storage error - retrying";
@@ -55,8 +72,21 @@ pub(crate) struct Tray {
 }
 impl Tray {
     pub(crate) fn add(hwnd: HWND, db: PathBuf, days: i64, status: &Status) -> Result<Self> {
-        // SAFETY: A system icon loaded without a module is shared, never destroyed here.
-        let icon = unsafe { LoadIconW(None, IDI_APPLICATION)? };
+        #[repr(align(4))]
+        struct IconBytes<const N: usize>([u8; N]);
+        static PNG: IconBytes<{ include_bytes!(concat!(env!("OUT_DIR"), "/chrono.png")).len() }> =
+            IconBytes(*include_bytes!(concat!(env!("OUT_DIR"), "/chrono.png")));
+        // SAFETY: The PNG resource is DWORD-aligned and retained through decoding.
+        let icon = unsafe {
+            CreateIconFromResourceEx(
+                &PNG.0,
+                true,
+                0x30000,
+                GetSystemMetrics(SM_CXSMICON),
+                GetSystemMetrics(SM_CYSMICON),
+                LR_DEFAULTCOLOR,
+            )?
+        };
         let data = NOTIFYICONDATAW {
             cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: hwnd,
@@ -89,7 +119,7 @@ impl Tray {
         {
             *slot = c;
         }
-        // SAFETY: The icon structure contains a live coordinator HWND and shared icon.
+        // SAFETY: The icon structure contains a live coordinator HWND and owned icon.
         let ok =
             unsafe { Shell_NotifyIconW(if create { NIM_ADD } else { NIM_MODIFY }, &self.data) };
         ensure!(ok.as_bool(), "notification icon unavailable");
@@ -209,6 +239,7 @@ impl Drop for Tray {
         // SAFETY: The data and owner window remain live during deletion.
         unsafe {
             let _ = Shell_NotifyIconW(NIM_DELETE, &self.data);
+            let _ = DestroyIcon(self.data.hIcon);
         }
     }
 }
