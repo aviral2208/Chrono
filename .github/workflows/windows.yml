@@ -1,0 +1,29 @@
+name: Windows
+on:
+  pull_request:
+  push:
+    branches: [main, codex/windows-release]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo build --locked --release -p screentime-app -p screentime-daemon -p screentime-cli
+      - name: Verify distribution inputs
+        shell: pwsh
+        run: |
+          foreach ($name in 'screentime-app', 'screentime-daemon', 'screentime-cli') {
+            if (!(Test-Path "target/release/$name.exe" -PathType Leaf)) { throw "Missing $name" }
+          }

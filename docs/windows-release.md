@@ -1,0 +1,100 @@
+# Chrono for Windows · v1.0 release tracker
+
+Work on `codex/windows-release` from `e45e972`. Check a box only after verifying
+the result. Record evidence below and carry open issues into the next phase.
+Version labels are planned checkpoints. Create tags only for reviewed builds.
+Keep the existing v0.1.0-phase1 tag. Packaging and publication are separate decisions.
+
+## R0 · Baseline and scope · v0.2
+
+- [x] Audit the workspace, lockfile, platform dependencies and storage contract.
+- [x] Freeze Windows x64 scope and document known gaps below.
+- [x] Configure Windows CI for formatting, strict Clippy, tests and release binaries.
+- [ ] Confirm the first hosted run after push. Recheck interactive tests on a Windows desktop.
+
+Ship tracking, four window states, CPU, memory, estimated battery, calendar
+history, customizable Home, Overview, Apps and details, Activity, Settings,
+tray, widget, themes and motion. Defer GPU, goals, categories, export,
+browser integration, auto-update, additional widgets, macOS and Linux.
+
+### Baseline audit
+
+The GUI uses Slint 1.19.1 with private motion APIs and winit window access.
+Keep those versions aligned. The collector and widget use native Windows
+APIs. The SQLite reader (rusqlite 0.43) validates schema versions 2–4.
+The writer owns migrations to v4. Keep the existing per-user path and schema
+through R1. Keep SQL in storage and icon extraction in probe. See
+[analytics](adr/0001-analytics.md) and [daemon](adr/0002-daemon.md).
+This is a source and dependency inventory. An advisory and licence review
+is still due before distribution.
+
+The baseline required a seeded path, fixed the clock and Home date, showed
+a permanent demo badge and cached reports by range. Activity cached 365 days
+indefinitely. The standalone widget read once. The daemon key could stay
+missing after first launch. No root licence texts, installer or release
+workflow were present. Keep diagnostics and preferences out of Git.
+
+## R1 · Live data · v0.3
+
+- [ ] Open the shared tracker path without arguments. Keep explicit isolated demo mode.
+- [ ] Show local dates and genuine daemon status. Recover from unavailable storage.
+- [ ] Refresh visible data on commits. Preserve navigation, search, details and activity selection.
+- [ ] Handle calendar boundaries, minimize and restore, and independent widget updates.
+- [ ] Verify with an isolated writer, fixed preview and all workspace checks.
+
+Show only committed observations. Allow one flush interval plus the refresh
+interval. Never add speculative seconds to historical totals.
+
+## R2 · Application lifecycle · v0.4
+
+- [ ] First-run consent, explicit start, stop and restart, one dashboard and widget.
+- [ ] Tray activation, startup choice, close policy, crash recovery and graceful final flush.
+- [ ] Verify clean launch without developer tools and release unused dashboard resources.
+
+## R3 · Settings and widget · v0.5
+
+- [ ] Persist system theme, launch page, bounds, close behaviour, idle timeout and retention.
+- [ ] Monitor selection, position lock, disconnected displays, Win+D, desktops and fullscreen.
+- [ ] Data location and size, confirmed deletion, privacy explanation, About and credits.
+
+## R4 · Accuracy · v0.6
+
+- [ ] Validate focus, overlap, multiple processes, background, idle, elevation and virtual desktops.
+- [ ] Verify lock, resume, hibernation, restart, failed writes, retention and recovery.
+- [ ] Check calendar boundaries, [time-zone issues D2/D8](backlog.md) and totals across views.
+- [ ] Compare resources against Windows measurements and keep energy labelled as estimated.
+
+## R5 · Performance · v0.7
+
+- [ ] Follow the [measurement protocol](perf.md) for active, idle, battery and locked sessions.
+- [ ] Measure dashboard, daemon and widget separately and together for 30 min, 2 h and 8 h.
+- [ ] Check 24/72-hour growth, large histories, database size, startup and hidden refreshes.
+- [ ] Target daemon under 40 MiB and 0.5% idle CPU, combined background under 70 MiB and 0.75%.
+
+## R6 · UI and branding · v0.8
+
+- [ ] Check keyboard, both themes, motion, long names and errors at 100–200% DPI, 768p–4K.
+- [ ] Finalize icon sizes, executable resources, product name, first launch and version display.
+
+## R7 · Packaging · v0.9
+
+- [ ] Build per-user installer and portable ZIP. Verify clean install, upgrade and uninstall.
+- [ ] Preserve existing history and preferences. Verify startup removal and data retention.
+- [ ] Review dependencies, signing, notices, MIT/Apache texts, Inter and Slint attribution.
+
+## R8 · Beta and release candidate
+
+- [ ] Publish reviewed v0.9.0-beta builds, collect feedback and use daily for a week.
+- [ ] Verify on additional Windows machines. Resolve release blockers and retest v1.0.0-rc.1.
+
+## R9 · GitHub release · v1.0.0
+
+- [ ] Audit history for personal data. Refresh README, screenshots, privacy and support docs.
+- [ ] Add changelog, security and contributor guides, issue templates and a release workflow.
+- [ ] Build from a reviewed tag, sign as configured, package, checksum and verify downloads.
+- [ ] Review draft release, notices and known limitations before manual publication.
+
+## Verification log
+
+- Baseline e45e972 had 85 passing tests. Prior [daemon evidence](verification-daemon.md)
+  and static widget measurements do not establish live release performance.

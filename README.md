@@ -1,5 +1,7 @@
 # Chrono
 
+[Windows v1.0 release roadmap and verification checklist](docs/windows-release.md)
+
 A local-only, privacy-first Windows screen-time and resource tracker written in pure Rust.
 
 Chrono tracks, per application (grouping all PIDs sharing an executable path):

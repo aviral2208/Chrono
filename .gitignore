@@ -1,4 +1,3 @@
-@'
 # Rust build artifacts
 target/
 **/*.rs.bk
@@ -25,4 +24,9 @@ Thumbs.db
 .DS_Store
 .vs/
 .idea/
-'@ | Set-Content -Encoding ascii .gitignore
+
+# Local issues, screenshots, diagnostics and per-database preferences
+.scratch/
+*.settings.toml
+*.home.toml
+*.db-journal
