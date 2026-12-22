@@ -56,15 +56,19 @@ fn find(key: &HSTRING) -> Option<(HWND, usize)> {
     None
 }
 
+/// Coordinator property for the idle threshold in minutes.
+pub const IDLE: windows::core::PCWSTR = w!("Chrono.IdleMinutes");
 /// Property storing the retention window so a restart preserves it.
 pub const RETENTION: windows::core::PCWSTR = w!("Chrono.RetentionDays");
 
 /// Read the live retention window so a subsequent launch retains the same policy.
-pub fn retention(key: &HSTRING) -> Option<i32> {
+pub fn policy(key: &HSTRING) -> Option<(i32, i32)> {
     let (hwnd, _) = find(key)?;
     // SAFETY: Read only the scalar day count published by the coordinator.
     let days = unsafe { GetPropW(hwnd, RETENTION) }.0 as i32;
-    (days > 0).then_some(days)
+    // SAFETY: Same scoped HWND and scalar convention as the retention value.
+    let idle = unsafe { GetPropW(hwnd, IDLE) }.0 as i32;
+    (days > 0).then_some((days, if idle == 0 { 5 } else { idle.clamp(1, 120) }))
 }
 
 /// Ask the matched worker to flush. Only restart after a successful process exit.
@@ -111,7 +115,15 @@ pub fn sign_in(
     // SAFETY: The coordinator publishes scalar retention days on its HWND.
     let days = unsafe { GetPropW(hwnd, RETENTION) }.0 as i64;
     anyhow::ensure!(days > 0, "Missing retention");
-    let cmd = startup::command(exe, &db, days, flags & BACKGROUND != 0)?;
+    // SAFETY: Read a scalar from the same coordinator.
+    let idle = unsafe { GetPropW(hwnd, IDLE) }.0 as u64;
+    let cmd = startup::command_with_idle(
+        exe,
+        &db,
+        days,
+        if idle == 0 { 5 } else { idle },
+        flags & BACKGROUND != 0,
+    )?;
     let current = Registry.state(&cmd)?;
     anyhow::ensure!(current != State::Stale, "Review startup in the tray");
     let on = current == State::On;

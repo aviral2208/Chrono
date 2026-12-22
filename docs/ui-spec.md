@@ -18,7 +18,7 @@ a maximum 1248 px. Use scroll when space runs out.
 | Lower | Weighted CPU and memory trends, GPU availability ∣ three factual highlights |
 | Apps | Search and sort virtual rows, open App Detail as a slide-over from any app row |
 | Activity | Rolling year heatmap and day timeline with measured bucket precision |
-| Settings | Appearance, tray daemon, desktop widget |
+| Settings | Application, Tracker, Widget, Data & privacy, About |
 
 Screen time counts focused seconds. Use the same unfiltered denominator for
 shares and the KPI. Exclude future buckets and missing observations from
@@ -96,12 +96,9 @@ durations. Live freshness and palette search remain future work.
   retained minute on changes and report its age independently of the selected
   period. Display actual daemon state separately. An offline daemon does not
   rule out an active CLI writer. Demo mode disables control messages.
-- Explain background control in the tray, retention at daemon launch and
-  the collector's fixed five-minute idle default. No editable tracker
-  settings without an approved shared mechanism. Keep versioned GUI TOML
-  in local app data for appearance, week start, window bounds, last view,
-  period and hidden apps. Hiding affects presentation only. Make clear that
-  totals and selected-period exports still include hidden usage.
+- Default to five minutes of inactivity. Settings applies idle and minute
+  retention preferences on managed launch or a controlled restart. Confirm
+  reductions before applying. The active tracker reports its current values.
 
 ## Module boundaries
 
@@ -126,7 +123,7 @@ only. In demo mode use the review clock even when the system date changes.
 
 Application preferences and the managed widget persist in
 `<database>.settings.toml`. The dashboard and widget share one process and
-the same daily snapshot. Closing the dashboard leaves an enabled widget running.
+the same daily snapshot. By default closing the dashboard leaves an enabled widget running.
 Use the widget arrow to reopen Chrono and × to disable the widget.
 
 The welcome screen offers tracking or read-only use. An explicit Start
@@ -137,18 +134,28 @@ dashboard reports the loss and offers a user-initiated start.
 
 Settings and the tray address the matching Windows session and canonical
 database. Opening Chrono again restores the existing dashboard. Restart
-waits for the worker to exit cleanly, then restores retention, background
+waits for the worker to exit cleanly, then restores idle timeout, retention, background
 tracking and manual pause. Session lock, sleep and disconnect remain
 independent. A stale sign-in registration requires explicit tray review.
 Closing with a widget enabled clears dashboard models and analytics
 caches. Quit Chrono asks the matching daemon to flush and exits the UI.
 
 Wallpaper mode uses a normal bottom-of-stack tool window. Once per second
-it checks for visible maximized windows on its monitor, skipping minimized
+it checks for visible maximized windows and foreground fullscreen windows on its monitor, skipping minimized
 and cloaked windows. This is independent of Explorer's wallpaper surface.
 Always on top uses the topmost window band. Position is the upper left in
 physical pixels across the virtual desktop. Negative coordinates are valid.
-Move or drag by the title. Coordinates are constrained to a monitor work area.
+Cycle displays, edit coordinates or drag by the title. Lock dragging keeps
+explicit moves available. Constrain position to a monitor work area and
+skip shell-cloaked widgets on other desktops.
+
+Application stores manual or system theme, motion, initial page, normal
+window bounds and maximization, and close action. Minimize keeps the
+dashboard available. Quit Chrono also stops the tracker and widget.
+Data & privacy reports database and WAL bytes. Deletion needs two clicks,
+a stopped tracker, the writer lock and a current schema. Clear all usage,
+app and pending rollup records in one transaction. Keep logs and preferences.
+About identifies the build, project and dependencies.
 
 Choose screen time, CPU or memory and toggle chart and secondary line
 independently. The preview shares the widget component. The

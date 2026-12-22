@@ -42,6 +42,20 @@ export component OverviewWindow inherits Window {
     in property <bool> background-on;
     callback command(int,bool);
     callback place(string,string);
+    in-out property <bool> system-theme;
+    in-out property <int> launch-page;
+    in-out property <int> close-mode;
+    in property <int> idle-minutes:5;
+    in property <string> monitor-label;
+    in property <string> data-path;
+    in property <string> data-size;
+    in property <string> version;
+    callback sync-display(bool);
+    callback policy(int,int);
+    callback open-folder();
+    callback clear-history();
+    callback save-bounds();
+    callback restore-window();
     callback configure();
     callback refresh-widget();
     changed today-stats=>{refresh-widget();}
@@ -143,8 +157,8 @@ export component OverviewWindow inherits Window {
         x: sidebar.width + T.hair; width: parent.width - self.x;
         key-pressed(e)=>{
             if root.welcome {return reject;}
-            if root.menu && e.text.to-lowercase()=="l" {T.is-dark=false;root.menu=false;return accept;}
-            if root.menu && e.text.to-lowercase()=="d" {T.is-dark=true;root.menu=false;return accept;}
+            if root.menu && e.text.to-lowercase()=="l" {root.system-theme=false;root.configure();T.is-dark=false;root.menu=false;return accept;}
+            if root.menu && e.text.to-lowercase()=="d" {root.system-theme=false;root.configure();T.is-dark=true;root.menu=false;return accept;}
             if e.text==Key.Escape && root.info=="" && root.drawer {root.drawer=false;return accept;}
             if e.text==Key.Escape && browser.editing {focus.focus();return accept;}
             if e.text==Key.Escape {root.menu=false; root.toast="";root.info="";return accept;}
@@ -180,6 +194,13 @@ export component OverviewWindow inherits Window {
             choose(index)=>{root.choose(index);}
         }
         if root.view==4: Settings {
+            system-theme <=> root.system-theme;launch-page <=> root.launch-page;close-mode <=> root.close-mode;
+            idle-minutes:root.idle-minutes;retention:root.retention;monitor-label:root.monitor-label;
+            data-path:root.data-path;data-size:root.data-size;version:root.version;
+            sync-display(next)=>{root.sync-display(next);}
+            policy(m,d)=>{root.policy(m,d);}
+            open-folder=>{root.open-folder();}
+            clear-history=>{root.clear-history();}
             prefs <=> root.prefs;stats:root.today-stats;status:root.tracking-status;
             demo:root.demo;managing:root.managing;can-register:root.can-register;sign-in:root.sign-in;
             tracker-error:root.tracker-error;manage(action)=>{root.manage(action);}
@@ -343,8 +364,8 @@ export component OverviewWindow inherits Window {
             Panel {width:43 * T.u;height:22 * T.u; y:(9 + root.menu-opacity) * T.u; x:(parent.width - self.width)/2;background:T.raised;
                 VerticalLayout {padding:2 * T.u;spacing:T.u;
                     Title {text:"Appearance";}
-                    Btn {label:"Light    L";active:!T.is-dark;clicked=>{T.is-dark=false;root.menu=false;}}
-                    Btn {label:"Dark    D";active:T.is-dark;clicked=>{T.is-dark=true;root.menu=false;}}
+                    Btn {label:"Light    L";active:!T.is-dark;clicked=>{root.system-theme=false;root.configure();T.is-dark=false;root.menu=false;}}
+                    Btn {label:"Dark    D";active:T.is-dark;clicked=>{root.system-theme=false;root.configure();T.is-dark=true;root.menu=false;}}
                     Btn {label:T.reduce-motion?"Chrono animations   ·   Off":"Chrono animations   ·   On";active:!T.reduce-motion;clicked=>{T.reduce-motion=!T.reduce-motion;}}
                 }
             }

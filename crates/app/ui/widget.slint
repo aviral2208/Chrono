@@ -3,7 +3,7 @@ import {Title,Label,Btn} from "shell.slint";
 import {Summary} from "modules.slint";
 import {Trend} from "plot.slint";
 
-export struct Preferences {enabled:bool,top:bool,px:int,py:int,metric:int,chart:bool,comparison:bool}
+export struct Preferences {locked:bool,enabled:bool,top:bool,px:int,py:int,metric:int,chart:bool,comparison:bool}
 
 export component WidgetCard inherits Rectangle {
     in property <Preferences> prefs;
@@ -18,7 +18,7 @@ export component WidgetCard inherits Rectangle {
         HorizontalLayout {spacing:T.u;
             Image {source:@image-url("../../chrono.svg");width:3 * T.u;height:self.width;y:T.u/2;}
             Title {text:"Chrono   ·   Today";horizontal-stretch:1;
-                TouchArea {enabled:!root.preview;mouse-cursor:move;
+                TouchArea {enabled:!root.preview && !root.prefs.locked;mouse-cursor:move;
                     pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.left {root.drag();}}
                 }
             }

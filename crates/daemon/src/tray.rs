@@ -70,9 +70,16 @@ pub(crate) struct Tray {
     folder: PathBuf,
     db: PathBuf,
     days: i64,
+    idle: u64,
 }
 impl Tray {
-    pub(crate) fn add(hwnd: HWND, db: PathBuf, days: i64, status: &Status) -> Result<Self> {
+    pub(crate) fn add(
+        hwnd: HWND,
+        db: PathBuf,
+        days: i64,
+        idle: u64,
+        status: &Status,
+    ) -> Result<Self> {
         #[repr(align(4))]
         struct IconBytes<const N: usize>([u8; N]);
         static PNG: IconBytes<{ include_bytes!(concat!(env!("OUT_DIR"), "/chrono.png")).len() }> =
@@ -106,6 +113,7 @@ impl Tray {
             folder,
             db,
             days,
+            idle,
         };
         tray.update(status, true)?;
         Ok(tray)
@@ -150,10 +158,11 @@ impl Tray {
         }
     }
     pub(crate) fn popup(&mut self, state: &mut Status, tx: &Sender<Control>) -> Result<bool> {
-        let cmd = startup::command(
+        let cmd = startup::command_with_idle(
             &std::env::current_exe()?,
             &self.db,
             self.days,
+            self.idle,
             state.background,
         );
         let registration = cmd.as_ref().ok().and_then(|v| Registry.state(v).ok());

@@ -38,7 +38,7 @@ See [performance baselines and the Windows measurement protocol](docs/perf.md) f
 
 ### Minimal Resource Footprint Design
 Because Chrono is designed to run continuously in the background:
-- **Idle-first short-circuit**: `GetLastInputInfo` is checked first each second; when idle > 5 minutes, window enumeration and process/battery polling are skipped.
+- **Idle-first short-circuit**: `GetLastInputInfo` is checked first each second; when idle exceeds the threshold (default 5 minutes), window enumeration and process/battery polling are skipped.
 - **Window filtering and path caching** — `EnumWindows` skips invisible windows before DWM and process queries. The probe still calls `OpenProcess` and checks the process creation time to guard against PID reuse. A cache hit saves a `QueryFullProcessImageNameW` call. Snapshots still allocate memory for the window list, paths and titles.
 - **Selective `sysinfo` polling**: disables unused `sysinfo` features (`disk`, `network`, `component`, `gpu`, `user`) and refreshes only CPU, memory, and `exe` once per PID.
 - **Event-driven sleep & batched SQLite writes**: waits on `mpsc::Receiver::recv_timeout` for instant Ctrl+C wakeup, flushes to SQLite once per minute in a single transaction, and runs SQLite in `WAL` mode with `synchronous = NORMAL`, `cache_size = -2000` (~2 MB cap), and `prepare_cached`.
@@ -130,14 +130,32 @@ Focus the chart and press Left or Right to inspect buckets. Daily averages
 include observed zero days and exclude missing days. The optional stack
 counts simultaneous applications separately. The battery estimate is in Wh.
 
-Open Settings with Ctrl+, to adjust the application and desktop widget.
+Open Settings with Ctrl+, to customize Chrono. Application remembers your
+theme (including Windows system colors), motion, starting page, last window
+bounds and close action. Choose Close dashboard, Minimize or Quit Chrono.
+
+Widget can sit above other windows or stay near the wallpaper, hiding for
+maximized and foreground fullscreen apps on its display. Cycle displays
+with the display button. Lock dragging still allows explicit X/Y moves.
+Coordinates use physical desktop pixels and can be negative.
+
+Data & privacy shows the database path and size including the SQLite WAL.
+Stop tracking before clearing history. Confirming removes all app records,
+icons and usage at every resolution from a current-format database. This
+keeps preferences, logs and the database file. SQLite may reuse freed space
+without shrinking the file. Demo mode disables deletion.
+
+Tracker lets you set the idle timeout and raw minute retention. Applying
+changes restarts a running tracker. Shorter retention can permanently
+remove older minute detail while keeping hourly and daily summaries.
+Review Start with Windows in the tray after changing startup options.
 Use Start, Pause, Resume, Restart or Stop to manage a matching tracker.
 Pause preserves the session. Stop also disables tracking on dashboard launch.
-Restart preserves manual pause, background tracking and retention. If the
+Restart preserves manual pause, background tracking, idle timeout and retention. If the
 tracker exits unexpectedly, check Settings and start it again. Demo mode
 disables tracking commands.
 
-Opening the same database again activates the existing dashboard. Closing
+Opening the same database again activates the existing dashboard. By default, closing
 the dashboard keeps the daemon and any enabled widget running. The widget
 arrow reopens the dashboard. Quit Chrono in Settings or the tray ends the
 session for this database and asks the tracker to flush pending data. The
@@ -150,14 +168,14 @@ each dashboard-launched tracker. This does not limit the dashboard itself.
 Build with `cargo build --locked --release -p screentime-daemon`. Start
 `target\release\screentime-daemon.exe` to use the same database as CLI tracking.
 For a separate run use `--db .\target\trial\usage.db`. Options include
-`--track-background`, `--retention-days 30` and `--debug`. For diagnostics
+`--track-background`, `--idle-minutes 5`, `--retention-days 30` and `--debug`. For diagnostics
 pair `--no-tray` with `--run-for 60`. Only one writer can own a database.
 The notification icon uses the Chrono clock. Look for the
 Chrono tooltip in hidden icons. Left-click to open the dashboard. Right-click
 to pause, resume, toggle background tracking, open folders or quit. Pause survives lock and sleep transitions.
 
 Start with Windows is opt-in. The menu saves an absolute launch command under
-the current user's Run key, including the current database, retention and
+the current user's Run key, including the current database, idle timeout, retention and
 background option. Use the menu to remove or update a stale registration.
 The daemon writes up to five 2 MiB logs in the database's adjacent logs folder.
 The collector retries transient writes. Check the tray and logs for failures.

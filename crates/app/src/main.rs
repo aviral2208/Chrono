@@ -10,6 +10,7 @@ mod live;
 mod motion;
 mod overview;
 mod settings;
+mod window;
 mod generated {
     #![allow(missing_docs, clippy::all, clippy::unwrap_used, clippy::expect_used)]
     slint::include_modules!();
@@ -49,6 +50,7 @@ fn app_row(a: overview::Row) -> AppRow {
 }
 enum Job {
     Shutdown,
+    ClearHistory,
     Release,
     Home(home::Edit),
     Poll(bool),
@@ -118,6 +120,27 @@ fn main() -> anyhow::Result<()> {
     }
     let selection = Rc::new(Cell::new(initial));
     let (send, receive) = mpsc::channel::<Job>();
+    let folder = path.parent().map(std::path::Path::to_owned);
+    ui.on_open_folder(move || {
+        if let Some(dir) = folder.as_ref().filter(|p| p.is_dir()) {
+            let _ = std::process::Command::new("explorer.exe").arg(dir).spawn();
+        }
+    });
+    let tx = send.clone();
+    let weak = ui.as_weak();
+    ui.on_clear_history(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        if ui.get_demo() || ui.get_managing() {
+            return;
+        }
+        ui.invoke_command(0, false);
+        if ui.get_connected() {
+            ui.invoke_warn("Stop tracking first.".into());
+            return;
+        }
+        ui.set_managing(tx.send(Job::ClearHistory).is_ok());
+    });
+    let refresh = send.clone();
     let list_version = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let worker_version = list_version.clone();
     let day_version = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
@@ -137,7 +160,21 @@ fn main() -> anyhow::Result<()> {
             while let Ok(job) = receive.recv() {
                 let (q, live_update) = match job {
                     Job::Shutdown => break,
-                    Job::Release => {
+                    Job::Release | Job::ClearHistory => {
+                        if matches!(job, Job::ClearHistory) {
+                            source = Default::default();
+                            let ok = screentime_storage::clear_history(&path).is_ok();
+                            let _ = weak.upgrade_in_event_loop(move |ui| {
+                                ui.set_managing(false);
+                                let message = if ok {
+                                    "History cleared."
+                                } else {
+                                    "Could not clear history. Check the database and stop tracking."
+                                };
+                                ui.invoke_warn(message.into());
+                            });
+                            let _ = refresh.send(Job::Poll(true));
+                        }
                         home.invalidate();
                         snapshot = Default::default();
                         calendar = Default::default();
@@ -157,6 +194,15 @@ fn main() -> anyhow::Result<()> {
                             });
                             continue;
                         }
+                        let size = path
+                            .metadata()
+                            .map(|m| {
+                                let mut wal = path.as_os_str().to_owned();
+                                wal.push("-wal");
+                                let bytes = m.len() + std::fs::metadata(wal).map_or(0, |f| f.len());
+                                format!("{:.2} MiB including WAL", bytes as f64 / 1_048_576.0)
+                            })
+                            .unwrap_or_else(|_| "Unavailable".into());
                         let result = source.check(&path, anchor.today, true);
                         let changed = matches!(result, Ok(true));
                         let freshness = source.freshness(anchor.today);
@@ -178,6 +224,7 @@ fn main() -> anyhow::Result<()> {
                         }
                         let _ = weak.upgrade_in_event_loop(move |ui| {
                             ui.set_checking(false);
+                            ui.set_data_size(size.into());
                             ui.set_database_error(error.into());
                             ui.set_freshness(freshness.into());
                             if changed {
@@ -432,8 +479,10 @@ fn main() -> anyhow::Result<()> {
             ui.set_loading(false);
         }
     });
+    ui.set_view(ui.get_launch_page());
     if !options.widget {
         ui.show()?;
+        ui.invoke_restore_window();
         ui.invoke_command(0, false);
         if !options.demo && ui.get_tracking_choice() == 1 && !ui.get_connected() {
             ui.invoke_manage("start".into());

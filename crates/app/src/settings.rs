@@ -20,6 +20,18 @@ struct Config {
     track_on_open: Option<bool>,
     #[serde(default = "default_retention")]
     retention: i32,
+    #[serde(default = "default_idle")]
+    idle: i32,
+    #[serde(default)]
+    system_theme: bool,
+    #[serde(default = "default_page")]
+    launch_page: i32,
+    #[serde(default)]
+    close_mode: i32,
+    #[serde(default)]
+    locked: bool,
+    #[serde(default)]
+    bounds: Option<crate::window::Bounds>,
     dark: bool,
     reduced: bool,
     enabled: bool,
@@ -29,6 +41,12 @@ struct Config {
     metric: i32,
     chart: bool,
     comparison: bool,
+}
+fn default_idle() -> i32 {
+    5
+}
+fn default_page() -> i32 {
+    3
 }
 fn default_retention() -> i32 {
     30
@@ -40,6 +58,12 @@ impl Default for Config {
             track_on_open: None,
             retention: default_retention(),
             dark: true,
+            idle: 5,
+            system_theme: false,
+            launch_page: 3,
+            close_mode: 0,
+            locked: false,
+            bounds: None,
             reduced: false,
             enabled: false,
             top: false,
@@ -60,7 +84,12 @@ impl Config {
         };
         let config: Self = toml::from_str(&data)?;
         anyhow::ensure!(
-            config.version == 1 && config.retention > 0 && (0..=2).contains(&config.metric),
+            config.version == 1
+                && config.retention > 0
+                && (1..=120).contains(&config.idle)
+                && (0..=3).contains(&config.launch_page)
+                && (0..=2).contains(&config.close_mode)
+                && (0..=2).contains(&config.metric),
             "Unsupported settings"
         );
         Ok(config)
@@ -68,6 +97,7 @@ impl Config {
     fn prefs(&self) -> Preferences {
         Preferences {
             enabled: self.enabled,
+            locked: self.locked,
             top: self.top,
             px: self.x,
             py: self.y,
@@ -76,7 +106,11 @@ impl Config {
             comparison: self.comparison,
         }
     }
-    fn save(ui: &OverviewWindow, file: &Path) -> anyhow::Result<()> {
+    fn save(
+        ui: &OverviewWindow,
+        file: &Path,
+        bounds: Option<crate::window::Bounds>,
+    ) -> anyhow::Result<()> {
         let p = ui.get_prefs();
         let config = Self {
             version: 1,
@@ -87,6 +121,12 @@ impl Config {
             },
             retention: ui.get_retention(),
             dark: ui.get_dark(),
+            system_theme: ui.get_system_theme(),
+            idle: ui.get_idle_minutes(),
+            launch_page: ui.get_launch_page(),
+            close_mode: ui.get_close_mode(),
+            locked: p.locked,
+            bounds,
             reduced: ui.get_reduced(),
             enabled: p.enabled,
             top: p.top,
@@ -116,7 +156,9 @@ fn setup(view: &WidgetWindow) {
     let weak = view.as_weak();
     view.on_drag(move || {
         if let Some(view) = weak.upgrade() {
-            let _ = view.window().with_winit_window(|w| w.drag_window());
+            if !view.get_prefs().locked {
+                let _ = view.window().with_winit_window(|w| w.drag_window());
+            }
         }
     });
     let weak = view.as_weak();
@@ -146,11 +188,12 @@ fn tracker(ui: &OverviewWindow, path: &Path) {
         }
         if flags != 0 {
             ui.set_tracker_error("".into());
-            if let Some(days) = daemon::key(&path)
-                .ok()
-                .and_then(|key| daemon::retention(&key))
+            if let Some((days, idle)) = daemon::key(&path).ok().and_then(|key| daemon::policy(&key))
             {
-                if days != ui.get_retention() {
+                if !ui.get_managing()
+                    && (days != ui.get_retention() || idle != ui.get_idle_minutes())
+                {
+                    ui.set_idle_minutes(idle);
                     ui.set_retention(days);
                     ui.invoke_configure();
                 }
@@ -220,6 +263,29 @@ pub fn install(
     }
     ui.set_tracking_choice(cfg.track_on_open.map_or(-1, i32::from));
     ui.set_retention(cfg.retention);
+    ui.set_idle_minutes(cfg.idle);
+    ui.set_launch_page(cfg.launch_page);
+    ui.set_close_mode(cfg.close_mode);
+    ui.set_system_theme(cfg.system_theme && !light);
+    ui.set_data_path(db.to_string_lossy().as_ref().into());
+    ui.set_version(env!("CARGO_PKG_VERSION").into());
+    let bounds = crate::window::install(ui, cfg.bounds);
+    let weak = ui.as_weak();
+    ui.on_policy(move |idle, days| {
+        let Some(ui) = weak.upgrade() else { return };
+        if ui.get_demo() || ui.get_managing() || !(1..=120).contains(&idle) || days < 1 {
+            return;
+        }
+        ui.invoke_command(0, false);
+        ui.set_idle_minutes(idle);
+        ui.set_retention(days);
+        ui.invoke_configure();
+        if ui.get_connected() {
+            ui.invoke_manage("apply".into());
+        } else {
+            ui.invoke_warn("Saved for the next tracker launch.".into());
+        }
+    });
     let mut prefs = cfg.prefs();
     prefs.enabled |= widget_only;
     prefs.top |= top;
@@ -276,6 +342,13 @@ pub fn install(
             let owner = ui.as_weak();
             timer.start(TimerMode::Repeated, Duration::from_secs(1), move || {
                 if let (Some(view), Some(ui)) = (view.upgrade(), owner.upgrade()) {
+                    if ui.get_system_theme() && !ui.window().is_visible() {
+                        if let Some(theme) =
+                            view.window().with_winit_window(|w| w.theme()).flatten()
+                        {
+                            ui.set_dark(theme == slint::winit_030::winit::window::Theme::Dark);
+                        }
+                    }
                     let mut p = ui.get_prefs();
                     let pos = view.window().position();
                     if pos.x > -30000 && (pos.x, pos.y) != (p.px, p.py) {
@@ -296,7 +369,7 @@ pub fn install(
     ui.on_configure(move || {
         if let Some(ui) = weak.upgrade() {
             ui.invoke_refresh_widget();
-            if !writable || Config::save(&ui, &file).is_err() {
+            if !writable || Config::save(&ui, &file, bounds.get()).is_err() {
                 ui.invoke_warn("Could not save settings.".into());
             }
         }

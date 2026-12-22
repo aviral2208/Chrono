@@ -16,7 +16,13 @@ pub fn executable() -> std::io::Result<PathBuf> {
     Ok(std::env::current_exe()?.with_file_name("screentime-daemon.exe"))
 }
 
-fn launch(path: &Path, run_for: Option<u64>, days: i64, flags: usize) -> anyhow::Result<()> {
+fn launch(
+    path: &Path,
+    run_for: Option<u64>,
+    days: i64,
+    idle: i32,
+    flags: usize,
+) -> anyhow::Result<()> {
     if daemon::key(path)
         .ok()
         .is_some_and(|k| daemon::contact(&k, None).unwrap_or(0) != 0)
@@ -28,6 +34,8 @@ fn launch(path: &Path, run_for: Option<u64>, days: i64, flags: usize) -> anyhow:
         .arg("--managed")
         .arg("--db")
         .arg(path)
+        .arg("--idle-minutes")
+        .arg(idle.to_string())
         .arg("--retention-days")
         .arg(days.to_string());
     if flags & daemon::BACKGROUND != 0 {
@@ -58,6 +66,7 @@ fn launch(path: &Path, run_for: Option<u64>, days: i64, flags: usize) -> anyhow:
 
 pub fn show(ui: &OverviewWindow) {
     let _ = ui.show();
+    ui.invoke_restore_window();
     let _ = ui.window().with_winit_window(|w| {
         w.set_minimized(false);
         w.focus_window();
@@ -73,8 +82,11 @@ fn manage(ui: &OverviewWindow, db: &Path, run_for: Option<u64>) {
         if ui.get_managing() {
             return;
         }
+        if action == "quit" {
+            ui.invoke_save_bounds();
+        }
         // The daemon may have exited since the last periodic status check.
-        if action != "decline" {
+        if action != "decline" && action != "apply" {
             ui.invoke_command(0, false);
         }
         if action == "quit" && !ui.get_connected() {
@@ -113,11 +125,12 @@ fn manage(ui: &OverviewWindow, db: &Path, run_for: Option<u64>) {
                 ui.set_tracker_error("Tracker already stopped. Choose Start tracking.".into());
                 return;
             }
-            "restart" | "quit" => {}
+            "restart" | "apply" | "quit" => {}
             _ => return,
         }
         let path = path.clone();
         let days = ui.get_retention();
+        let idle = ui.get_idle_minutes();
         let weak = ui.as_weak();
         ui.set_managing(true);
         ui.set_tracker_error("".into());
@@ -125,9 +138,10 @@ fn manage(ui: &OverviewWindow, db: &Path, run_for: Option<u64>) {
             .name("tracker-lifecycle".into())
             .spawn(move || {
                 let result = match action.as_str() {
-                    "start" => launch(&path, run_for, i64::from(days), 0),
-                    "restart" => daemon::stop(&path)
-                        .and_then(|(days, flags)| launch(&path, run_for, days, flags)),
+                    "start" => launch(&path, run_for, i64::from(days), idle, 0),
+                    "apply" | "restart" => daemon::stop(&path).and_then(|(_, flags)| {
+                        launch(&path, run_for, i64::from(days), idle, flags)
+                    }),
                     _ => daemon::stop(&path).map(|_| ()),
                 };
                 let _ = weak.upgrade_in_event_loop(move |ui| {
@@ -169,6 +183,15 @@ pub fn install(
                 ui.invoke_warn("Wait for the tracker command to finish.".into());
                 return slint::CloseRequestResponse::KeepWindowShown;
             }
+            ui.invoke_save_bounds();
+            if ui.get_close_mode() == 1 {
+                ui.window().set_minimized(true);
+                return slint::CloseRequestResponse::KeepWindowShown;
+            }
+            if ui.get_close_mode() == 2 {
+                ui.invoke_manage("quit".into());
+                return slint::CloseRequestResponse::KeepWindowShown;
+            }
             if ui.get_prefs().enabled {
                 ui.set_drawer(false);
                 ui.set_catalog(Default::default());
@@ -198,6 +221,7 @@ pub fn install(
         match instance.take() {
             Some(Request::Open) => show(&ui),
             Some(Request::Quit) => {
+                ui.invoke_save_bounds();
                 let _ = slint::quit_event_loop();
             }
             Some(kind) => {

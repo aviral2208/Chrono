@@ -35,6 +35,9 @@ mod runtime {
         /// The dashboard reports launch failures.
         #[arg(long, hide = true)]
         managed: bool,
+        /// Stop sampling after this many minutes of inactivity.
+        #[arg(long,default_value_t=5,value_parser=clap::value_parser!(u64).range(1..=120))]
+        idle_minutes: u64,
         /// Days of raw history to retain.
         #[arg(long, default_value_t = 30)]
         retention_days: i64,
@@ -65,6 +68,7 @@ mod runtime {
             sink,
             CollectorConfig {
                 track_background: o.track_background,
+                idle_threshold: Duration::from_secs(o.idle_minutes * 60),
                 ..Default::default()
             },
         );
@@ -90,6 +94,7 @@ mod runtime {
             o.retention_days,
             o.track_background,
             o.paused,
+            o.idle_minutes,
         )?;
         let completion = desktop.completion();
         let health = desktop.health();

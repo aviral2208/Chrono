@@ -17,6 +17,26 @@ component Coordinate inherits Panel {
 }
 
 export component Settings inherits ScrollView {
+    in-out property <bool> system-theme;
+    in-out property <int> launch-page;
+    in-out property <int> close-mode;
+    in property <int> idle-minutes:5;
+    in property <string> monitor-label;
+    in property <string> data-path;
+    in property <string> data-size;
+    in property <string> version;
+    callback sync-display(bool);
+    callback policy(int,int);
+    callback open-folder();
+    callback clear-history();
+    in property <int> retention;
+    private property <int> tab;
+    private property <bool> confirm;
+    private property <int> minutes:idle-minutes;
+    private property <int> days:retention;
+    changed retention=>{days=retention;confirm=false;}
+    changed idle-minutes=>{minutes=idle-minutes;confirm=false;}
+    changed connected=>{confirm=false;}
     in-out property <Preferences> prefs;
     in property <Summary> stats;
     in property <string> status;
@@ -37,24 +57,39 @@ export component Settings inherits ScrollView {
     private property <string> pos-y:prefs.py;
     changed prefs=>{pos-x=prefs.px;pos-y=prefs.py;}
     horizontal-scrollbar-policy:always-off;content-width:self.visible-width;
-    content-height:max(self.visible-height,98 * T.u);
+    content-height:max(self.visible-height,(tab==1 ? 76 : tab==3 ? 66 : 64) * T.u);
     body := Rectangle {
         width:min(120 * T.u,root.width - 6 * T.u);x:(root.width - self.width)/2;y:0px;
         Title {x:0px;y:0px;height:11 * T.u;text:"Settings";font-size:3 * T.u;}
-        Panel {y:11 * T.u;height:16 * T.u;
+        HorizontalLayout {y:10 * T.u;height:5 * T.u;spacing:T.u;alignment:start;
+            for name[i] in ["Application","Tracker","Widget","Data & privacy","About"]: Btn {
+                label:name;active:root.tab==i;clicked=>{root.tab=i;root.content-y=0px;root.confirm=false;root.sync-display(false);}
+            }
+        }
+        if root.tab==0: Panel {y:18 * T.u;height:35 * T.u;
             VerticalLayout {padding:2 * T.u;spacing:T.u;
                 Title {text:"Application";}
                 HorizontalLayout {spacing:T.u;
                     Label {text:"Theme";horizontal-stretch:1;}
-                    Btn {label:"Dark";active:T.is-dark;clicked=>{T.is-dark=true;}}
-                    Btn {label:"Light";active:!T.is-dark;clicked=>{T.is-dark=false;}}
+                    Btn {label:"System";active:root.system-theme;clicked=>{root.system-theme=true;root.sync-display(false);root.remember();}}
+                    Btn {label:"Dark";active:!root.system-theme && T.is-dark;clicked=>{root.system-theme=false;T.is-dark=true;root.remember();}}
+                    Btn {label:"Light";active:!root.system-theme && !T.is-dark;clicked=>{root.system-theme=false;T.is-dark=false;root.remember();}}
                     Rectangle {width:3 * T.u;}
                     Label {text:"Animations";}
                     Btn {label:T.reduce-motion ? "Off" : "On";active:!T.reduce-motion;outline:true;clicked=>{T.reduce-motion=!T.reduce-motion;}}
                 }
+                HorizontalLayout {spacing:T.u;
+                    Label {text:"Open to";horizontal-stretch:1;}
+                    for name[i] in ["Overview","Apps","Activity","Home"]: Btn {label:name;active:root.launch-page==i;clicked=>{root.launch-page=i;root.remember();}}
+                }
+                HorizontalLayout {spacing:T.u;
+                    Label {text:"On close";horizontal-stretch:1;}
+                    for name[i] in ["Close dashboard","Minimize","Quit Chrono"]: Btn {label:name;active:root.close-mode==i;clicked=>{root.close-mode=i;root.remember();}}
+                }
+                Label {text:root.close-mode==2 ? "Quitting also stops tracking and closes the widget." : "Tracking and the widget can continue when you close the dashboard.";color:T.muted;}
             }
         }
-        Panel {y:29 * T.u;height:28 * T.u;
+        if root.tab==1: Panel {y:18 * T.u;height:28 * T.u;
             VerticalLayout {padding:2 * T.u;spacing:T.u;
                 HorizontalLayout {spacing:2 * T.u;
                     Title {text:"Tray daemon";}
@@ -78,12 +113,53 @@ export component Settings inherits ScrollView {
                         clicked=>{root.manage("startup");}}
                 }
                 HorizontalLayout {spacing:T.u;
-                    Label {text:root.connected ? "Closing this window keeps tracking active." : "Starting also enables tracking on app launch.";horizontal-stretch:1;overflow:elide;color:T.muted;}
+                    Label {text:root.connected ? (root.can-register ? "Restart keeps pause and background settings." : "Review sign-in options in the tray.") : "Starting also enables tracking on app launch.";horizontal-stretch:1;overflow:elide;color:T.muted;}
                     Btn {label:"Quit Chrono";outline:true;disabled:root.managing;clicked=>{root.manage("quit");}}
                 }
             }
         }
-        Panel {y:59 * T.u;height:36 * T.u;
+        if root.tab==1: Panel {y:48 * T.u;height:26 * T.u;
+            VerticalLayout {padding:2 * T.u;spacing:T.u;
+                HorizontalLayout {spacing:T.u;
+                    Label {text:"Idle after "+root.minutes+" min";horizontal-stretch:1;}
+                    for n in [1,5,10,15,30]: Btn {label:n+" min";active:root.minutes==n;clicked=>{root.minutes=n;root.confirm=false;}}
+                }
+                HorizontalLayout {spacing:T.u;
+                    Label {text:"Minute detail for "+root.days+" days";horizontal-stretch:1;}
+                    for n in [7,30,90,365]: Btn {label:n+" days";active:root.days==n;clicked=>{root.days=n;root.confirm=false;}}
+                }
+                Label {text:root.confirm ? "Shortening retention permanently removes older minute detail. Apply this change?" : "Older minutes are summarized. Hourly and daily totals remain.";color:root.confirm ? T.accent : T.muted;}
+                HorizontalLayout {spacing:T.u;alignment:end;
+                    Btn {label:"Reset";clicked=>{root.minutes=root.idle-minutes;root.days=root.retention;root.confirm=false;}}
+                    Btn {label:root.confirm ? "Confirm change" : root.connected ? "Apply & restart" : "Save";outline:true;
+                        disabled:root.demo || root.managing || (root.minutes==root.idle-minutes && root.days==root.retention);
+                        clicked=>{if root.days<root.retention && !root.confirm {root.confirm=true;} else {root.confirm=false;root.policy(root.minutes,root.days);}}}
+                }
+            }
+        }
+        if root.tab==3: Panel {y:18 * T.u;height:46 * T.u;
+            VerticalLayout {padding:3 * T.u;spacing:T.u;
+                HorizontalLayout {Title {text:"Local history";horizontal-stretch:1;} Label {text:root.data-size;color:T.muted;}}
+                Label {text:root.data-path;wrap:word-wrap;}
+                HorizontalLayout {alignment:start;Btn {label:"Open folder";outline:true;clicked=>{root.open-folder();}}}
+                Label {text:"Chrono stores app names, executable paths, icons, usage times and resource measurements locally. Pause tracking to stop recording new activity.";wrap:word-wrap;color:T.muted;}
+                Label {text:root.confirm ? "Permanently delete all usage, app records and icons? This cannot be undone." : root.demo ? "Demo history is read-only." : root.connected ? "Stop the tracker before clearing history." : "Clearing history keeps preferences and logs. It does not securely erase disk space.";wrap:word-wrap;color:root.confirm ? T.accent : T.muted;}
+                HorizontalLayout {alignment:end;spacing:T.u;
+                    if root.confirm: Btn {label:"Cancel";clicked=>{root.confirm=false;}}
+                    Btn {label:root.confirm ? "Delete permanently" : "Clear history…";outline:true;disabled:root.demo || root.connected || root.managing;
+                        clicked=>{if root.confirm {root.clear-history();}root.confirm=!root.confirm;}}
+                }
+            }
+        }
+        if root.tab==4: Panel {y:18 * T.u;height:32 * T.u;
+            VerticalLayout {padding:3 * T.u;spacing:T.u;
+                Title {text:"Chrono   ·   "+root.version;}
+                Label {text:"Screen time and resource usage for Windows";}
+                Label {text:"Built with Rust, Slint and SQLite. Typography by Inter (SIL Open Font License).";wrap:word-wrap;color:T.muted;}
+                Label {text:"github.com/aviral2208/screentime";color:T.accent;}
+            }
+        }
+        if root.tab==2: Panel {y:18 * T.u;height:44 * T.u;
             HorizontalLayout {padding:2 * T.u;spacing:2 * T.u;
                 VerticalLayout {spacing:T.u;horizontal-stretch:1;
                     HorizontalLayout {
@@ -94,7 +170,11 @@ export component Settings inherits ScrollView {
                         Btn {label:"Wallpaper";active:!root.prefs.top;clicked=>{root.prefs.top=false;}}
                         Btn {label:"Always on top";active:root.prefs.top;clicked=>{root.prefs.top=true;}}
                     }
-                    Label {text:root.prefs.top ? "Stays above other windows." : "Hides when an app is maximized on this display.";color:T.muted;font-size:T.caption;}
+                    HorizontalLayout {spacing:T.u;
+                        Btn {label:root.monitor-label;outline:true;clicked=>{root.sync-display(true);}}
+                        Btn {label:"Lock dragging";active:root.prefs.locked;clicked=>{root.prefs.locked=!root.prefs.locked;}}
+                    }
+                    Label {text:root.prefs.top ? "Stays above other windows." : "Hides for maximized and fullscreen apps.";color:T.muted;font-size:T.caption;}
                     HorizontalLayout {spacing:T.u;alignment:start;
                         Coordinate {axis:"X";value <=> root.pos-x;submit=>{root.place(root.pos-x,root.pos-y);}}
                         Coordinate {axis:"Y";value <=> root.pos-y;submit=>{root.place(root.pos-x,root.pos-y);}}

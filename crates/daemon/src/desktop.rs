@@ -96,6 +96,7 @@ impl Desktop {
         days: i64,
         background: bool,
         paused: bool,
+        idle: u64,
     ) -> Result<Self> {
         // SAFETY: Static class name and callback, no create parameters, same-thread
         // lifetime for registration, dispatch and destruction.
@@ -138,6 +139,7 @@ impl Desktop {
                 screentime_daemon::RETENTION,
                 Some(HANDLE(days as *mut _)),
             )?;
+            SetPropW(hwnd, screentime_daemon::IDLE, Some(HANDLE(idle as *mut _)))?;
             WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION)?;
             window
         };
@@ -149,7 +151,7 @@ impl Desktop {
             window.status.send(tx, command(e))?;
         }
         if !no_tray {
-            window.tray = Some(Tray::add(window.hwnd, folder, days, &window.status)?);
+            window.tray = Some(Tray::add(window.hwnd, folder, days, idle, &window.status)?);
         }
         Ok(window)
     }
@@ -256,6 +258,7 @@ impl Drop for Desktop {
             let _ = WTSUnRegisterSessionNotification(self.hwnd);
             let _ = RemovePropW(self.hwnd, &self.key);
             let _ = RemovePropW(self.hwnd, screentime_daemon::RETENTION);
+            let _ = RemovePropW(self.hwnd, screentime_daemon::IDLE);
             let _ = DestroyWindow(self.hwnd);
         }
     }

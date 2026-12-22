@@ -59,9 +59,13 @@ interval. Never add speculative seconds to historical totals.
 
 ## R3 · Settings and widget · v0.5
 
-- [ ] Persist system theme, launch page, bounds, close behaviour, idle timeout and retention.
-- [ ] Monitor selection, position lock, disconnected displays, Win+D, desktops and fullscreen.
-- [ ] Data location and size, confirmed deletion, privacy explanation, About and credits.
+- [x] Persist system theme, launch page, bounds, close behaviour, idle timeout and retention.
+- [x] Add display selection, drag lock and recovery of out-of-range widget coordinates.
+- [x] Handle foreground borderless fullscreen windows and skip shell-cloaked widgets.
+- [ ] Verify physical display switching and disconnect, Win+D, virtual desktops and
+  fullscreen transitions on Windows in both widget modes. Include mixed DPI.
+- [ ] Exercise Windows light/dark changes and each close action interactively.
+- [x] Data location and size, confirmed deletion, privacy explanation, About and credits.
 
 ## R4 · Accuracy · v0.6
 
@@ -148,3 +152,22 @@ interval. Never add speculative seconds to historical totals.
   use a fake store. No real Run-key changes, personal database access or
   startup registration were needed. Sustained widget memory measurements
   belong to R5.
+
+### R3 · 2026-12-23 · Settings and widget
+
+- Built the locked Windows release pair. Temporary instrumented builds ran
+  with a 30-second tracker limit and disposable copies of the seeded database.
+  No real sign-in registration, desktop switches or system theme changes.
+- Read back the running tracker's policy before and after Apply & restart.
+  Idle changed from 10 to 15 minutes and retention from 90 to 30 days.
+  Pause survived. Two starts and two clean stops appeared in the test log.
+  If a stored sign-in command differs, review it in the tray before signing in.
+- Restored Activity, system theme selection, minimize preference and a
+  1280×800 dashboard at (32, 42). On the single available display, a locked
+  widget at (90000, 80000) recovered to (1600, 974) and saved that position.
+  These checks used seeded preferences. Hardware checks above remain open.
+- Inspected Slint snapshots of Settings. Clicked Clear history, Cancel, then
+  Clear history and Delete permanently on the test copy. SQLite integrity
+  passed. Apps, minutes, hours, days and pending rollups were empty.
+  Preferences survived. The file remained allocated as expected.
+- Formatting, strict workspace Clippy and all 85 workspace tests passed.

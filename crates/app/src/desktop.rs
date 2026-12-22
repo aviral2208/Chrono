@@ -22,7 +22,39 @@ fn hwnd(view: &WidgetWindow) -> Option<HWND> {
     })?
 }
 
+// Borderless games often fill a display without setting WS_MAXIMIZE.
+fn covers_display(window: HWND, monitor: HMONITOR) -> bool {
+    let mut rect = RECT::default();
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    let mut name = [0u16; 64];
+    // SAFETY: All buffers live through these synchronous window queries.
+    unsafe {
+        let n = GetClassNameW(window, &mut name);
+        if matches!(
+            String::from_utf16_lossy(&name[..n as usize]).as_str(),
+            "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
+        ) {
+            return false;
+        }
+        if IsZoomed(window).as_bool() {
+            return true;
+        }
+        if GetForegroundWindow() != window
+            || GetWindowRect(window, &mut rect).is_err()
+            || !GetMonitorInfoW(monitor, &mut info).as_bool()
+        {
+            return false;
+        }
+    }
+    let m = info.rcMonitor;
+    rect.left <= m.left && rect.top <= m.top && rect.right >= m.right && rect.bottom >= m.bottom
+}
+
 struct Search {
+    widget: HWND,
     monitor: HMONITOR,
     found: bool,
 }
@@ -32,9 +64,11 @@ unsafe extern "system" fn visit(window: HWND, data: LPARAM) -> windows::core::BO
         let search = &mut *(data.0 as *mut Search);
         if IsWindowVisible(window).as_bool()
             && !IsIconic(window).as_bool()
-            && IsZoomed(window).as_bool()
+            && window != search.widget
+            && (IsZoomed(window).as_bool() || window == GetForegroundWindow())
             && MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) == search.monitor
             && window != GetShellWindow()
+            && covers_display(window, search.monitor)
         {
             let mut cloaked = 0u32;
             let _ =
@@ -64,6 +98,22 @@ pub fn refresh(view: &WidgetWindow, place: bool) {
         if tool != style {
             SetWindowLongW(handle, GWL_EXSTYLE, tool as i32);
         }
+        let mut cloaked = 0u32;
+        let _ = DwmGetWindowAttribute(handle, DWMWA_CLOAKED, (&mut cloaked as *mut u32).cast(), 4);
+        // Leave windows on other virtual desktops under shell control.
+        if cloaked & 2 != 0 {
+            return;
+        }
+        let place = place
+            || MonitorFromPoint(
+                POINT {
+                    x: prefs.px,
+                    y: prefs.py,
+                },
+                MONITOR_DEFAULTTONULL,
+            )
+            .0
+            .is_null();
         if place {
             let mut x = prefs.px;
             let mut y = prefs.py;
@@ -93,6 +143,7 @@ pub fn refresh(view: &WidgetWindow, place: bool) {
             );
         }
         let mut search = Search {
+            widget: handle,
             monitor: MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST),
             found: false,
         };

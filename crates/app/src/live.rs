@@ -187,6 +187,7 @@ pub fn schedule(
                 .flatten()
                 .unwrap_or(false);
         let mode = if visible {
+            ui.invoke_restore_window();
             Some(true)
         } else if ui.get_prefs().enabled {
             Some(false)
@@ -206,6 +207,8 @@ pub fn schedule(
         previous.set(mode);
         last.set(Instant::now());
         if full {
+            ui.invoke_sync_display(false);
+            ui.invoke_save_bounds();
             ui.invoke_command(0, false);
         }
         ui.set_checking(true);

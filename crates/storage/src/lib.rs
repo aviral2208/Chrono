@@ -19,6 +19,30 @@ use tracing::debug;
 
 pub use queries::{AppUsageSummary, QueryGranularity};
 
+/// Erase usage and app metadata from an existing current-schema tracker only.
+/// The caller supplies explicit user confirmation. Never migrate, unlink or
+/// replace the file, and never compete with a running tracker.
+pub fn clear_history(path: &Path) -> Result<(), StorageError> {
+    let path = path.canonicalize()?;
+    let _guard = lock_tracker(&path)?;
+    Reader::open(&path)?;
+    let mut db = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let version = tx.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))?;
+    if version != 4 {
+        return Err(StorageError::Schema(version));
+    }
+    tx.execute_batch(
+        "DELETE FROM pending_rollup;
+                      DELETE FROM usage_minute;
+                      DELETE FROM usage_hour;
+                      DELETE FROM usage_day;
+                      DELETE FROM apps;",
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
 /// Default retention window for raw 1-minute rows before pruning.
 pub const DEFAULT_MINUTE_RETENTION_DAYS: i64 = 30;
 

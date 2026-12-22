@@ -21,6 +21,11 @@ pub enum State {
 }
 /// Build the quoted startup command for the daemon.
 pub fn command(exe: &Path, db: &Path, days: i64, bg: bool) -> Result<String> {
+    command_with_idle(exe, db, days, 5, bg)
+}
+/// Build a sign-in command retaining the active idle timeout.
+pub fn command_with_idle(exe: &Path, db: &Path, days: i64, idle: u64, bg: bool) -> Result<String> {
+    ensure!((1..=120).contains(&idle), "invalid idle minutes");
     ensure!(
         exe.is_absolute() && db.is_absolute(),
         "absolute paths required"
@@ -29,7 +34,12 @@ pub fn command(exe: &Path, db: &Path, days: i64, bg: bool) -> Result<String> {
     let db = db.to_str().context("unsupported database path")?;
     ensure!(!exe.contains('"') && !db.contains('"'), "invalid path");
     let suffix = if bg { " --track-background" } else { "" };
-    let value = format!("\"{exe}\" --db \"{db}\" --retention-days {days}{suffix}");
+    let timeout = if idle == 5 {
+        String::new()
+    } else {
+        format!(" --idle-minutes {idle}")
+    };
+    let value = format!("\"{exe}\" --db \"{db}\" --retention-days {days}{timeout}{suffix}");
     ensure!(
         value.encode_utf16().count() < 260,
         "startup command too long"
