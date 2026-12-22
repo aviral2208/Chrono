@@ -25,12 +25,13 @@ export component WidgetCard inherits Rectangle {
             if !root.preview: Btn {label:"↗";accessible-label:"Open Chrono";clicked=>{root.open-dashboard();}}
             if !root.preview: Btn {label:"×";accessible-label:"Close widget";clicked=>{root.dismiss();}}
         }
-        Label {text:["Screen time","CPU usage","Memory usage"][root.prefs.metric];}
-        HorizontalLayout {spacing:2 * T.u;
+        if root.stats.hours=="": Label {text:root.stats.previous=="" ? "Loading…" : root.stats.previous;}
+        if root.stats.hours!="": Label {text:["Screen time","CPU usage","Memory usage"][root.prefs.metric];}
+        if root.stats.hours!="": HorizontalLayout {spacing:2 * T.u;
             Title {text:[root.stats.hours+"h "+root.stats.minutes+"m",root.stats.cpu,root.stats.ram][root.prefs.metric];font-size:T.number;horizontal-stretch:1;}
             if root.prefs.chart: Trend {path:[root.stats.spark,root.stats.cpu-line,root.stats.ram-line][root.prefs.metric];width:14 * T.u;height:4 * T.u;}
         }
-        if root.prefs.comparison: Label {text:root.prefs.metric==0 ? root.stats.previous : "Screen time   "+root.stats.hours+"h "+root.stats.minutes+"m";overflow:elide;color:T.muted;}
+        if root.stats.hours!="" && root.prefs.comparison: Label {text:root.prefs.metric==0 ? root.stats.previous : "Screen time   "+root.stats.hours+"h "+root.stats.minutes+"m";overflow:elide;color:T.muted;}
     }
 }
 

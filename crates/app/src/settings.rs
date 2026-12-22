@@ -114,12 +114,14 @@ fn setup(view: &WidgetWindow) {
 }
 
 fn tracker(ui: &OverviewWindow, path: &Path) {
-    let key = daemon::key(path).ok();
+    let path = path.to_owned();
     let weak = ui.as_weak();
     ui.on_command(move |field, on| {
         let Some(ui) = weak.upgrade() else { return };
         let change = (field != 0).then_some((field as usize, on));
-        let flags = key
+        let flags = daemon::key(&path)
+            .ok()
+            .filter(|_| !ui.get_demo())
             .as_ref()
             .and_then(|k| daemon::contact(k, change).ok())
             .unwrap_or(0);
@@ -140,6 +142,14 @@ fn tracker(ui: &OverviewWindow, path: &Path) {
             }
             .into(),
         );
+        if field != 0 && flags != 0 {
+            let weak = ui.as_weak();
+            Timer::single_shot(Duration::from_millis(200), move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.invoke_command(0, false);
+                }
+            });
+        }
         if field != 0 && flags == 0 {
             ui.invoke_warn("Daemon unavailable".into());
         }
@@ -154,7 +164,8 @@ fn file(db: &Path) -> PathBuf {
 
 pub fn standalone(
     path: &Path,
-    stats: crate::generated::Summary,
+    initial: crate::overview::Request,
+    clock: crate::live::Clock,
     light: bool,
     top: bool,
 ) -> anyhow::Result<()> {
@@ -164,7 +175,7 @@ pub fn standalone(
     let mut p = cfg.prefs();
     p.top |= top;
     view.set_prefs(p);
-    view.set_stats(stats);
+    let _reader = crate::live::standalone(&view, path, clock, initial)?;
     view.set_dark(cfg.dark && !light);
     let weak = view.as_weak();
     view.on_dismiss(move || {
@@ -179,6 +190,7 @@ pub fn standalone(
                 let _ = std::process::Command::new(exe)
                     .arg("--db")
                     .arg(&path)
+                    .args(clock.demo().then_some("--demo"))
                     .spawn();
             }
         }

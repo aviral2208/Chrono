@@ -78,6 +78,8 @@ export component Btn inherits Rectangle {
     }
 }
 export component Sidebar inherits Rectangle {
+    in property <string> status;
+    in property <string> freshness;
     in property <bool> rail;
     callback menu;
     in property <int> view;
@@ -112,7 +114,10 @@ export component Sidebar inherits Rectangle {
         HorizontalLayout {
             height: 4 * T.u; spacing: T.u; padding-left: 1.5 * T.u;
             Rectangle { width: T.u; Rectangle { width: T.u; height: T.u; y: 1.5 * T.u; border-radius: T.u/2; background: T.slate; } }
-            if !root.rail: Label { text: "Demo  ·  Offline"; color: T.muted; horizontal-stretch: 1; }
+            if !root.rail: VerticalLayout {horizontal-stretch:1;
+                Label {text:root.status;overflow:elide;color:T.muted;}
+                if root.freshness!="": Label {text:root.freshness;overflow:elide;color:T.muted;font-size:T.caption;}
+            }
         }
         Btn { left: true; label: root.rail ? "" : "Settings";active:root.view==4; icon: "M2 7H8 M12 7H22 M2 17H13 M17 17H22 M8 4H12V10H8Z M13 14H17V20H13Z"; clicked=>{root.navigate(4);} }
     }

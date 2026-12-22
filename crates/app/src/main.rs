@@ -1,10 +1,11 @@
-//! Chrono desktop preview.
+//! Chrono Windows dashboard.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod activity;
 mod apps;
 mod charts;
 mod desktop;
 mod home;
+mod live;
 mod motion;
 mod overview;
 mod settings;
@@ -14,7 +15,7 @@ mod generated {
 }
 use generated::{AppRow, OverviewWindow};
 use overview::Request;
-use slint::{ComponentHandle, Image, Rgba8Pixel, SharedPixelBuffer};
+use slint::{ComponentHandle, Image, Model, Rgba8Pixel, SharedPixelBuffer};
 use std::{cell::Cell, rc::Rc, sync::mpsc};
 
 fn patch<T: Clone + PartialEq + 'static>(
@@ -47,10 +48,11 @@ fn app_row(a: overview::Row) -> AppRow {
 }
 enum Job {
     Home(home::Edit),
-    Overview(Request),
+    Poll(bool),
+    Overview(Request, bool),
     Day(usize, u64),
     List(Request, String, i32, u64),
-    Detail(Request, String),
+    Detail(Request, String, bool),
     Icon(usize, String),
 }
 
@@ -65,22 +67,19 @@ fn icon(bytes: Option<&screentime_core::AppIcon>) -> Image {
 }
 
 fn main() -> anyhow::Result<()> {
-    let mut args = std::env::args_os().skip(1);
-    anyhow::ensure!(
-        args.next().as_deref() == Some(std::ffi::OsStr::new("--db")),
-        "Specify --db <seeded file>"
-    );
-    let path = std::path::PathBuf::from(
-        args.next()
-            .ok_or_else(|| anyhow::anyhow!("Missing demo path"))?,
-    );
+    use clap::Parser;
+    let options = live::Options::parse();
+    let path = options
+        .db
+        .unwrap_or_else(screentime_storage::default_db_path);
+    let clock = live::Clock::new(options.demo)?;
     if std::env::var_os("SLINT_BACKEND").is_none() {
         slint::BackendSelector::new()
             .backend_name("winit".into())
             .renderer_name("software".into())
             .select()?;
     }
-    let today = "2026-12-19T17:35:00+05:30".parse()?;
+    let today = clock.now();
     let initial = Request {
         period: 2,
         at: today,
@@ -89,28 +88,13 @@ fn main() -> anyhow::Result<()> {
         direction: 0,
         revision: 0,
     };
-    let flags: Vec<_> = args.collect();
-    let light = flags.iter().any(|arg| arg == "--light");
-    if flags.iter().any(|arg| arg == "--widget") {
-        let stats = overview::load(
-            &screentime_storage::Reader::open(&path)?,
-            Request {
-                period: 1,
-                ..initial
-            },
-            &mut overview::Snapshot::default(),
-        )?
-        .summary;
-        return settings::standalone(
-            &path,
-            stats,
-            light,
-            flags.iter().any(|arg| arg == "--on-top"),
-        );
+    if options.widget {
+        return settings::standalone(&path, initial, clock, options.light, options.on_top);
     }
     let ui = OverviewWindow::new()?;
     motion::install(&ui);
-    settings::install(&ui, &path, light)?;
+    ui.set_demo(options.demo);
+    settings::install(&ui, &path, options.light)?;
     if let Ok(size) = std::env::var("CHRONO_PREVIEW_SIZE") {
         if let Some((w, h)) = size.split_once('x') {
             ui.window()
@@ -129,20 +113,69 @@ fn main() -> anyhow::Result<()> {
         .name("analytics".into())
         .spawn(move || {
             let mut home = home::Home::new(&path);
-            let mut reader: Option<screentime_storage::Reader> = None;
+            let mut source = live::Source::default();
+            let mut anchor = initial;
             let mut snapshot = overview::Snapshot::default();
             let mut calendar = activity::Calendar::default();
             let mut catalog = apps::Catalog::default();
             while let Ok(job) = receive.recv() {
-                let q = match job {
-                    Job::Overview(q) => q,
-                    Job::Home(edit) => {
-                        if reader.is_none() {
-                            reader = screentime_storage::Reader::open(&path).ok();
+                let (q, live_update) = match job {
+                    Job::Poll(full) => {
+                        anchor.today = clock.now();
+                        if !full {
+                            let stats = source.daily(&path, anchor);
+                            let _ = weak.upgrade_in_event_loop(move |ui| {
+                                ui.set_checking(false);
+                                if let Some(stats) = stats {
+                                    ui.set_today_stats(stats);
+                                }
+                            });
+                            continue;
                         }
-                        let data = reader
+                        let result = source.check(&path, anchor.today, true);
+                        let changed = matches!(result, Ok(true));
+                        let freshness = source.freshness(anchor.today);
+                        let error = if result.is_err() {
+                            source = live::Source::default();
+                            if !path.exists() {
+                                "Waiting for database"
+                            } else {
+                                "Database unavailable"
+                            }
+                        } else {
+                            ""
+                        };
+                        if changed {
+                            home.invalidate();
+                            snapshot = Default::default();
+                            calendar = Default::default();
+                            catalog = Default::default();
+                        }
+                        let _ = weak.upgrade_in_event_loop(move |ui| {
+                            ui.set_checking(false);
+                            ui.set_database_error(error.into());
+                            ui.set_freshness(freshness.into());
+                            if changed {
+                                ui.invoke_refresh_data();
+                            }
+                            if !error.is_empty() {
+                                ui.set_today_stats(generated::Summary {
+                                    previous: error.into(),
+                                    ..Default::default()
+                                });
+                            }
+                        });
+                        continue;
+                    }
+                    Job::Overview(q, refresh) => (q, refresh),
+                    Job::Home(edit) => {
+                        let data = source
+                            .reader
                             .as_ref()
-                            .and_then(|db| home.apply(db, initial, edit).ok());
+                            .and_then(|db| home.apply(db, anchor, edit).ok());
+                        if data.is_none() {
+                            source.invalidate();
+                        }
                         let _ = weak.upgrade_in_event_loop(move |ui| {
                             ui.set_home_problem(data.is_none());
                             if let Some(data) = data {
@@ -157,12 +190,13 @@ fn main() -> anyhow::Result<()> {
                         if worker_day.load(Ordering::Relaxed) != version {
                             continue;
                         }
-                        if reader.is_none() {
-                            reader = screentime_storage::Reader::open(&path).ok();
-                        }
-                        let result = reader
+                        let result = source
+                            .reader
                             .as_ref()
-                            .and_then(|db| calendar.load(db, today, index).ok());
+                            .and_then(|db| calendar.load(db, anchor.today, index).ok());
+                        if result.is_none() {
+                            source.invalidate();
+                        }
                         let latest = worker_day.clone();
                         let _ = weak.upgrade_in_event_loop(move |ui| {
                             if latest.load(Ordering::Relaxed) != version {
@@ -214,8 +248,10 @@ fn main() -> anyhow::Result<()> {
                     }
                     Job::Icon(index, path) => {
                         let id = screentime_core::AppId::from_raw_path(&path);
-                        let Some(bytes) =
-                            reader.as_ref().and_then(|db| db.icon(&id).ok().flatten())
+                        let Some(bytes) = source
+                            .reader
+                            .as_ref()
+                            .and_then(|db| db.icon(&id).ok().flatten())
                         else {
                             continue;
                         };
@@ -231,10 +267,15 @@ fn main() -> anyhow::Result<()> {
                         });
                         continue;
                     }
-                    Job::Detail(q, path) => {
+                    Job::Detail(q, path, refresh) => {
                         let result = apps::detail(&snapshot, q, &path);
                         let _ = weak.upgrade_in_event_loop(move |ui| {
                             if ui.get_revision() != q.revision as i32 {
+                                return;
+                            }
+                            if refresh
+                                && (!ui.get_drawer() || ui.get_detail().stats.path.as_str() != path)
+                            {
                                 return;
                             }
                             if let Ok((data, points)) = result {
@@ -249,17 +290,18 @@ fn main() -> anyhow::Result<()> {
                     }
                 };
                 let result = (|| -> anyhow::Result<_> {
-                    if reader.is_none() {
-                        reader = Some(screentime_storage::Reader::open(&path)?);
-                    }
                     overview::load(
-                        reader
+                        source
+                            .reader
                             .as_ref()
                             .ok_or_else(|| anyhow::anyhow!("No reader"))?,
                         q,
                         &mut snapshot,
                     )
                 })();
+                if result.is_err() {
+                    source.invalidate();
+                }
                 let weak = weak.clone();
                 if slint::invoke_from_event_loop(move || {
                     let Some(ui) = weak.upgrade() else { return };
@@ -286,12 +328,19 @@ fn main() -> anyhow::Result<()> {
                             let ticks: Vec<slint::SharedString> =
                                 data.ticks.into_iter().map(Into::into).collect();
                             patch(ui.get_ticks(), &ticks, |m| ui.set_ticks(m));
-                            if !refresh_apps {
+                            if !refresh_apps && !live_update {
                                 return;
                             }
                             let apps: Vec<_> = data.apps.into_iter().map(app_row).collect();
                             patch(ui.get_apps(), &apps, |m| ui.set_apps(m));
                             ui.invoke_reload();
+                            if ui.get_drawer() && live_update {
+                                if ui.get_bars().row_count() == 0 {
+                                    ui.set_drawer(false);
+                                } else {
+                                    ui.invoke_inspect(ui.get_detail().stats.path, true);
+                                }
+                            }
                         }
                         Err(_) => ui.set_problem(true),
                     }
@@ -304,7 +353,7 @@ fn main() -> anyhow::Result<()> {
         })?;
     let weak = ui.as_weak();
     ui.set_reports(Rc::new(slint::VecModel::from(vec![generated::Report::default(); 5])).into());
-    send.send(Job::Home(home::Edit::Load))?;
+    let timer = live::schedule(&ui, send.clone(), selection.clone(), clock);
     let tx = send.clone();
     ui.on_edit_home(move |op, a, b| {
         use home::Edit;
@@ -319,7 +368,7 @@ fn main() -> anyhow::Result<()> {
         };
         let _ = tx.send(Job::Home(edit));
     });
-    send.send(Job::Overview(selection.get()))?;
+
     let tx = send.clone();
     let sel = selection.clone();
     ui.on_list_apps(move |text, sort| {
@@ -328,8 +377,8 @@ fn main() -> anyhow::Result<()> {
     });
     let tx = send.clone();
     let sel = selection.clone();
-    ui.on_inspect(move |path| {
-        let _ = tx.send(Job::Detail(sel.get(), path.to_string()));
+    ui.on_inspect(move |path, refresh| {
+        let _ = tx.send(Job::Detail(sel.get(), path.to_string(), refresh));
     });
     let tx = send.clone();
     ui.on_fetch_icon(move |index, path| {
@@ -352,12 +401,15 @@ fn main() -> anyhow::Result<()> {
         if !(10..=25).contains(&action) {
             ui.set_loading(true);
         }
-        if send.send(Job::Overview(q)).is_err() {
+        if send.send(Job::Overview(q, false)).is_err() {
             ui.set_problem(true);
             ui.set_loading(false);
         }
     });
-    ui.run()?;
+    ui.show()?;
+    ui.invoke_poll();
+    slint::run_event_loop()?;
+    timer.stop();
     drop(ui);
     worker
         .join()

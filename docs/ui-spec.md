@@ -67,7 +67,7 @@ Tab or Ctrl+,. Keep focus visible when virtual rows scroll.
 
 ## Desktop review build
 
-Run the [synthetic preview](../README.md#chrono-desktop-preview). A fixed
+Run the [synthetic preview](../README.md#chrono-desktop-preview) with `--demo --db <fixture>`. A fixed
 clock and an offline label keep the historical fixture separate from live
 tracking. Ctrl+K opens quick appearance choices. Press / to search Apps by name or executable path. Enter opens the first
 match and Esc closes the drawer. Sort by a column, then activate it again
@@ -81,7 +81,7 @@ durations. Live freshness and palette search remain future work.
 ## Data contract and decisions for review
 
 - Use storage's default_db_path unless --db is supplied. Development always
-  specifies an isolated seed-demo file under .scratch. Isolate preferences
+  specifies an isolated file under .scratch. Isolate preferences
   too. Never include local paths or usage in screenshots or timing logs.
 - One std worker owns Reader. Use Window ranges, one snapshot spanning both
   periods, compare, series, rank, detail, heatmap and timeline. Keep explicit
@@ -92,12 +92,10 @@ durations. Live freshness and palette search remain future work.
   value at the end. Estimated battery allocates observed discharge by CPU
   share in mWh. Schema 4 has no coverage flag. Propose a dash for ambiguous
   zero energy with an explanation, including suppression of misleading deltas.
-- Add read-only change version and latest minute queries inside storage.
-  Use the same connection across checks. Show last recorded minute age
-  independent of selected dates. Propose “Tracking (inferred)” while recent,
-  stale after three minutes from bucket start to allow minute completion
-  and flush delay. Hint “Check the tray or start tracking.” No rows means
-  unknown. Idle, paused, locked and stopped cannot be distinguished.
+- Compare SQLite data_version on one read-only connection. Read the newest
+  retained minute on changes and report its age independently of the selected
+  period. Display actual daemon state separately. An offline daemon does not
+  rule out an active CLI writer. Demo mode disables control messages.
 - Explain background control in the tray, retention at daemon launch and
   the collector's fixed five-minute idle default. No editable tracker
   settings without an approved shared mechanism. Keep versioned GUI TOML
@@ -116,11 +114,13 @@ rows or use the arrows, and cycle widths and periods. Done returns to Home.
 The grid preserves order and starts a new row when height changes or a card
 cannot fit. Wide modules have a minimum width of half a row.
 
-The worker saves edits beside the explicit demo database in
+The worker saves edits beside the selected database in
 `<database>.home.toml` (version 1). An unreadable or incompatible layout
 is preserved and changes stay in memory. Reset restores the default pins.
-Home shares a report per period, anchored at the fixed demo date. A live
-source would require cache invalidation on new data and date rollover.
+Home shares one report per period. Invalidate reports, selected range,
+app list and calendar on commits or local clock boundaries. Follow the
+current period and preserve historical selections. Show committed data
+only. In demo mode use the review clock even when the system date changes.
 
 ## Settings and widget
 
@@ -143,8 +143,8 @@ Move or drag by the title. Coordinates are constrained to a monitor work area.
 
 Choose screen time, CPU or memory and toggle chart and secondary line
 independently. The preview shares the widget component. The separate
-`--widget` command remains a standalone snapshot for diagnostics, with
-`--on-top` as an optional override. It reads the settings once on startup.
+`--widget` command runs a standalone daily view with a 30-second check and
+optional `--on-top`. It reads the settings once on startup.
 
 ## Performance and verification
 
@@ -156,8 +156,9 @@ merges. Keep calendar cells and timeline precision independent of line limits.
 Virtualize 1,000+ apps and patch only changed model rows.
 
 Target near-zero static CPU. Check for changes about every five seconds
-while visible, accounting for calendar rollover. Stop timers on hide or
-minimize and refresh on restore. Validate native event delivery and
+while visible, accounting for calendar rollover. Skip dashboard database checks on hide or
+minimize and refresh on restore. An enabled widget checks daily data every
+30 seconds while the dashboard is hidden. Validate native event delivery and
 Window visibility/minimization on Windows. Compare default and software
 release builds on identical seeded data, size and DPI. Record actual backend,
 cold launch to first populated frame, working set and idle CPU over equal

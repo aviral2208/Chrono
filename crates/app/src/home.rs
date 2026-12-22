@@ -1,4 +1,4 @@
-//! Local Home arrangement and shared, immutable demo-period summaries.
+//! Local Home arrangement and shared summaries for the current database revision.
 use crate::{
     generated::{HomeSlot, Report},
     overview::{self, Request, Snapshot},
@@ -223,6 +223,10 @@ impl Home {
         }
         result
     }
+    pub fn invalidate(&mut self) {
+        self.cached.clear();
+    }
+
     pub fn apply(&mut self, db: &Reader, mut q: Request, edit: Edit) -> Result<Update> {
         if !self.loaded {
             match self.read() {
@@ -283,7 +287,7 @@ pub(crate) fn present(ui: &crate::generated::OverviewWindow, data: Update) {
     for slot in &data.slots {
         pinned[slot.kind as usize] = true;
     }
-    ui.set_pinned(pinned.as_slice().into());
-    ui.set_slots(data.slots.as_slice().into());
+    crate::patch(ui.get_pinned(), &pinned, |m| ui.set_pinned(m));
+    crate::patch(ui.get_slots(), &data.slots, |m| ui.set_slots(m));
     ui.set_home_warning(data.warning);
 }

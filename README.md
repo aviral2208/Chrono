@@ -30,7 +30,7 @@ crates/
   analytics/  Pure calendar series, comparisons, rankings, app detail, heatmaps and timelines
   daemon/     Per-user Windows tray and tracking coordinator
   cli/        `live`, `track`, `report`, `seed-demo` and Windows `cache-icons`
-  app/        Slint desktop preview using a seeded read-only database
+  app/        Slint dashboard and widget using read-only tracker snapshots
   perf/       Standalone synthetic collector workloads and dev-only Criterion benchmarks
 ```
 
@@ -83,6 +83,21 @@ Only one `track` process can own a database at a time. It holds an exclusive OS 
 
 ---
 
+## Windows dashboard
+
+Build with `cargo build --locked --release -p screentime-app`. Open
+`target\release\screentime-app.exe` without arguments to read the same
+database as the daemon. Start the daemon separately when you want tracking.
+The dashboard opens read-only and retries if the file is missing or busy.
+Use `--db <path>` to override the path. This also uses the current clock.
+
+Changes appear after a writer commits. Allow a minute for the collector
+and about five seconds for a visible dashboard to check the database.
+Minimized or hidden dashboards suspend database polling unless a widget
+is enabled. A widget running alone checks every 30 seconds. The tray
+connection indicator is specific to a matching daemon. CLI collection
+can update the database without a tray connection.
+
 ## Chrono desktop preview
 
 Use a new, isolated demo path. The review clock is fixed at 19 December
@@ -91,13 +106,13 @@ Use a new, isolated demo path. The review clock is fixed at 19 December
 ```powershell
 New-Item -ItemType Directory -Force .scratch
 cargo run --release -p screentime-cli -- seed-demo --db .scratch/chrono-review.db --days 400 --seed 42 --at 2026-12-19T17:35:00+05:30
-cargo run --release -p screentime-app -- --db .scratch/chrono-review.db
+cargo run --release -p screentime-app -- --demo --db .scratch/chrono-review.db
 ```
 
 Use Ctrl+K then L or D for appearance. Chrono animations default to On
-independently of Windows. Toggle them in Appearance for the current session.
+independently of Windows. Toggle them in Appearance in the preference file beside the database.
 Chrono opens on Home (Ctrl+0). Choose Customize to arrange modules. Append
-`--widget` to the demo command for a standalone snapshot, optionally with
+`--widget` to the demo command for a standalone widget, optionally with
 `--on-top`. Use Ctrl+1 for Overview, Ctrl+2 for Apps, or Ctrl+3 for Activity.
 Press / to find applications by name or path. Select a column to sort and
 an app to inspect its resource history. Escape closes the detail drawer.
@@ -106,14 +121,14 @@ Recent observations are grouped into 10-minute totals and older ones retain
 hourly precision. Use Left and Right to step by one day and T for today.
 
 On Overview and Apps, keys 1–5 select hour through year,
-Left and Right move between periods, and T returns to the demo date.
+Left and Right move between periods, and T returns to today (the review date with --demo).
 Focus the chart and press Left or Right to inspect buckets. Daily averages
 include observed zero days and exclude missing days. The optional stack
 counts simultaneous applications separately. The battery estimate is in Wh.
 
 Open Settings with Ctrl+, to adjust the application and desktop widget.
 A running tray daemon using the same database exposes pause and background
-controls for its current session. The dashboard still shows fixed demo data.
+controls for its current session. Demo mode disables daemon controls.
 Settings never start collection or change Windows startup. The existing package,
 executable, storage and Windows startup identifiers remain unchanged.
 
@@ -124,7 +139,7 @@ Build with `cargo build --locked --release -p screentime-daemon`. Start
 For a separate run use `--db .\target\trial\usage.db`. Options include
 `--track-background`, `--retention-days 30` and `--debug`. For diagnostics
 pair `--no-tray` with `--run-for 60`. Only one writer can own a database.
-The notification icon uses the Windows application symbol. Look for the
+The notification icon uses the Chrono clock. Look for the
 Chrono tooltip in hidden icons. Click to pause, resume, toggle background
 tracking, open folders or exit. Pause survives lock and sleep transitions.
 

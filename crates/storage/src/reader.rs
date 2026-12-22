@@ -27,6 +27,22 @@ pub struct Reader {
     conn: Connection,
 }
 impl Reader {
+    /// Connection-local change counter. Compare only on this reader, never across opens.
+    pub fn data_version(&self) -> Result<i64, StorageError> {
+        Ok(self
+            .conn
+            .query_row("PRAGMA data_version", [], |row| row.get(0))?)
+    }
+
+    /// Start of the newest retained minute, independent of the selected dashboard period.
+    pub fn latest_minute(&self) -> Result<Option<i64>, StorageError> {
+        Ok(self
+            .conn
+            .query_row("SELECT MAX(minute_ts) FROM usage_minute", [], |row| {
+                row.get(0)
+            })?)
+    }
+
     /// Retrieve a single cached icon on demand.
     pub fn icon(&self, id: &AppId) -> Result<Option<screentime_core::AppIcon>, StorageError> {
         use rusqlite::OptionalExtension;

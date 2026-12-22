@@ -13,6 +13,17 @@ export component OverviewWindow inherits Window {
     icon:@image-url("../../chrono.svg");title: "Chrono"; min-width: T.min-w; min-height: T.min-h;
     preferred-width: 160 * T.u; preferred-height: 100 * T.u;
     default-font-family: "Inter"; default-font-size: T.normal; background: T.bg;
+    in property <bool> demo;
+    in-out property <bool> checking;
+    in property <string> database-error;
+    in property <string> today-label;
+    in property <string> freshness;
+    callback poll();
+    callback refresh-data();
+    public function refresh-calendar(shift:int){
+        if day!=364 {day=clamp(day - shift,0,364);}
+        if view==2 {choose(day);}
+    }
     in property <Summary> summary;
     in property <Summary> today-stats;
     in-out property <Preferences> prefs;
@@ -28,7 +39,7 @@ export component OverviewWindow inherits Window {
     changed prefs=>{configure();}
     changed dark=>{configure();}
     public function warn(msg:string){notify(msg);}
-    Timer {running:root.view==4;interval:1200ms;triggered=>{root.command(0,false);}}
+
     in property <[Bucket]> bars;
     in property <[string]> ticks;
     in property <[AppRow]> apps;
@@ -80,20 +91,20 @@ export component OverviewWindow inherits Window {
     in-out property <bool> drawer;
     private property <image> app-icon;
     callback list-apps(string,int);
-    callback inspect(string);
+    callback inspect(string,bool);
     callback fetch-icon(int,string);
     public function reload(){
         if view==1 {busy=true;list-apps(browser.query,browser.order);}
     }
     function go(dest:int){
         drawer=false; focus.focus();
-        if dest==2 && (dates.length==0 || day-problem) {choose(day);}
+        if dest==2 {choose(day);}
         view=dest;
         if dest==4 {command(0,false);}
         reload();
     }
     function show-app(path:string,icon:image){
-        app-icon=icon; focus.focus();inspect(path);
+        app-icon=icon; focus.focus();inspect(path,false);
     }
     in-out property <bool> reduced <=> T.reduce-motion;
     callback motion-changed(bool);
@@ -117,7 +128,7 @@ export component OverviewWindow inherits Window {
     function notify(msg:string){ toast=msg; timer.restart(); }
     function update-stack(){ action(10 + (all ? (enabled-states[0]?1:0)+(enabled-states[1]?2:0)+(enabled-states[2]?4:0)+(enabled-states[3]?8:0) : 1)); }
     timer := Timer { interval: 2200ms; running: false; triggered=>{root.toast="";self.stop();} }
-    sidebar := Sidebar { x:0px; width: (root.rail ? 7 : 29)*T.u; rail: root.rail; menu=>{focus.focus();root.menu=true;} view:root.view; navigate(dest)=>{root.go(dest);} }
+    sidebar := Sidebar { freshness:root.demo || root.database-error!="" ? "" : root.freshness;status:root.demo ? "Demo  ·  Offline" : root.database-error!="" ? "Database offline" : root.connected ? root.tracking-status : "Tracker offline"; x:0px; width: (root.rail ? 7 : 29)*T.u; rail: root.rail; menu=>{focus.focus();root.menu=true;} view:root.view; navigate(dest)=>{root.go(dest);} }
     Line { x: sidebar.width; }
     focus := FocusScope {
         x: sidebar.width + T.hair; width: parent.width - self.x;
@@ -166,7 +177,7 @@ export component OverviewWindow inherits Window {
         }
         if root.view==3: Home {
             slots:root.slots; reports:root.reports;pinned:root.pinned;
-            ready:root.home-ready;warning:root.home-warning;problem:root.home-problem;
+            date:root.today-label;ready:root.home-ready;warning:root.home-warning;problem:root.home-problem;
             edit(op,a,b)=>{root.edit-home(op,a,b);}
             explain(msg)=>{root.notify(msg);}
             browse(period,path,icon)=>{
@@ -203,7 +214,7 @@ export component OverviewWindow inherits Window {
                     y: 8 * T.u; height: 16 * T.u;
                     VerticalLayout { padding:2 * T.u;
                         Title {text:root.problem?"Couldn’t read the database":"No data in this period";}
-                        Label {text:root.problem?"Check the demo path and file access, then retry.":"Choose another period or seed a demo file to get started.";}
+                        Label {text:root.problem?"Check file access and retry.":"Choose another period or wait for the tracker to save usage.";}
                         Btn { label:root.problem?"Retry":"Today";outline:true;clicked=>{root.action(root.problem?root.period:7);} }
                     }
                 }
@@ -300,6 +311,15 @@ export component OverviewWindow inherits Window {
                     Label {text:root.info;wrap:word-wrap;}
                     Btn {label:"Close";clicked=>{root.info="";}}
                 }
+            }
+        }
+        if root.database-error!="" && root.view!=4: Rectangle {
+            background:T.bg;
+            TouchArea {}
+            VerticalLayout {alignment:center;spacing:2 * T.u;
+                Title {text:root.database-error;horizontal-alignment:center;}
+                Label {text:root.demo ? "Check the seeded demo file." : "Start the Chrono daemon or check file access. Chrono will retry automatically.";horizontal-alignment:center;}
+                Btn {label:"Settings";clicked=>{root.go(4);}}
             }
         }
         if root.menu || root.menu-opacity>0: Rectangle {

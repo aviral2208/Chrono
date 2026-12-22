@@ -28,6 +28,20 @@ impl Request {
     pub fn window(self) -> Window {
         Window::new(PERIODS[self.period], self.at, WeekStart::Monday)
     }
+    // Follow a current period across boundaries, leaving historical anchors alone.
+    pub fn advance(&mut self, now: DateTime<Utc>) {
+        if self
+            .window()
+            .ranges(&Local)
+            .is_ok_and(|r| r.current.contains(&self.today.timestamp()))
+        {
+            self.at = now;
+        }
+        self.today = now;
+        self.direction = 0;
+        self.revision += 1;
+    }
+
     pub fn navigate(&mut self, action: i32) -> anyhow::Result<()> {
         let ranges = self.window().ranges(&Local)?;
         let previous = self.at;
@@ -115,6 +129,7 @@ pub(crate) fn load(db: &Reader, q: Request, snapshot: &mut Snapshot) -> anyhow::
     let rows = snapshot.rows.as_slice();
     let current = &rows[rows.partition_point(|r| r.start < ranges.current.start)..];
     if current.is_empty() {
+        s.previous = "No recorded usage".into();
         return Ok(out);
     }
     let comparison = ranges.compare(rows);

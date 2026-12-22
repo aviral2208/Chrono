@@ -36,11 +36,11 @@ workflow were present. Keep diagnostics and preferences out of Git.
 
 ## R1 · Live data · v0.3
 
-- [ ] Open the shared tracker path without arguments. Keep explicit isolated demo mode.
-- [ ] Show local dates and genuine daemon status. Recover from unavailable storage.
-- [ ] Refresh visible data on commits. Preserve navigation, search, details and activity selection.
-- [ ] Handle calendar boundaries, minimize and restore, and independent widget updates.
-- [ ] Verify with an isolated writer, fixed preview and all workspace checks.
+- [x] Open the shared tracker path without arguments. Keep explicit isolated demo mode.
+- [x] Show local dates and genuine daemon status. Recover from unavailable storage.
+- [x] Refresh visible data on commits. Preserve navigation, search, details and activity selection.
+- [x] Handle calendar boundaries, minimize and restore, and independent widget updates.
+- [x] Verify with an isolated writer, fixed preview and all workspace checks.
 
 Show only committed observations. Allow one flush interval plus the refresh
 interval. Never add speculative seconds to historical totals.
@@ -98,3 +98,23 @@ interval. Never add speculative seconds to historical totals.
 
 - Baseline e45e972 had 85 passing tests. Prior [daemon evidence](verification-daemon.md)
   and static widget measurements do not establish live release performance.
+- 2026-12-23 · R0 commit b9f2db0 passed format, strict workspace Clippy
+  and 85 tests on Windows. Hosted CI has not run yet.
+- 2026-12-23 · R1 built the app, daemon and CLI with the locked release
+  profile. A temporary diagnostic build used the same UI and storage APIs
+  with disposable SQLite files. The fixed preview showed 19 December,
+  3h48 daily and 39h49 weekly. The live dashboard started with a missing
+  file, opened an empty database on retry and displayed one, two and three
+  synthetic minutes as a separate writer committed. Home, Overview and
+  Activity agreed at three minutes. Apps showed the synthetic executable.
+  The standalone widget moved from one minute at 2 s to three at 33 s.
+- In a second case a Windows exclusive file lock produced an unavailable
+  state. Releasing the lock restored the one-minute report automatically.
+  A simulated clock advanced while minimized. On restore the current day
+  moved from 19 to 20 December. Selecting 19 December manually kept that
+  date selected when the clock advanced to 21 December.
+- R1 used isolated paths only. Real first-run consent and daemon startup
+  belong to R2. Verify sustained use and physical sleep in R4/R5. The
+  dashboard checks every five seconds while visible. With only a widget
+  active, the reader checks every 30 seconds. With neither visible nor
+  enabled there are no scheduled database reads.
