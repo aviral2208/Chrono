@@ -1,7 +1,8 @@
 //! Native tray surface, accessed only by the event thread.
-use crate::startup::{self, Registration, Registry, State};
 use anyhow::{ensure, Result};
 use screentime_collector::runner::{Control, Reason};
+use screentime_daemon::instance::{self, Request};
+use screentime_daemon::startup::{self, Registration, Registry, State};
 use std::{collections::HashSet, path::PathBuf, sync::mpsc::Sender};
 use windows::{
     core::HSTRING,
@@ -125,6 +126,29 @@ impl Tray {
         ensure!(ok.as_bool(), "notification icon unavailable");
         Ok(())
     }
+    pub(crate) fn open_dashboard(&self) {
+        if instance::signal(&self.db, Request::Open).unwrap_or(false) {
+            return;
+        }
+        let launched = std::env::current_exe().and_then(|exe| {
+            std::process::Command::new(exe.with_file_name("screentime-app.exe"))
+                .arg("--db")
+                .arg(&self.db)
+                .spawn()
+        });
+        if launched.is_err() {
+            tracing::warn!("dashboard executable unavailable");
+            // SAFETY: Live tray owner and static strings on the event thread.
+            unsafe {
+                MessageBoxW(
+                    Some(self.data.hWnd),
+                    windows::core::w!("Place screentime-app.exe beside the daemon."),
+                    windows::core::w!("Chrono"),
+                    MB_OK | MB_ICONERROR,
+                );
+            }
+        }
+    }
     pub(crate) fn popup(&mut self, state: &mut Status, tx: &Sender<Control>) -> Result<bool> {
         let cmd = startup::command(
             &std::env::current_exe()?,
@@ -140,6 +164,7 @@ impl Tray {
             let menu = Menu(CreatePopupMenu()?);
             let item =
                 |id, flags, label: &str| AppendMenuW(menu.0, flags, id, &HSTRING::from(label));
+            item(8, MF_STRING, "Open Chrono")?;
             item(0, MF_GRAYED, &format!("Chrono - {}", state.text()))?;
             item(
                 1,
@@ -171,7 +196,7 @@ impl Tray {
             }
             item(3, MF_STRING, "Open data folder")?;
             item(4, MF_STRING, "Open logs folder")?;
-            item(5, MF_STRING, "Exit")?;
+            item(5, MF_STRING, "Quit Chrono")?;
             let mut pos = POINT::default();
             GetCursorPos(&mut pos)?;
             let _ = SetForegroundWindow(self.data.hWnd);
@@ -218,7 +243,11 @@ impl Tray {
                     }
                 }
             }
-            5 => return Ok(true),
+            8 => self.open_dashboard(),
+            5 => {
+                let _ = instance::signal(&self.db, Request::Quit);
+                return Ok(true);
+            }
             _ => return Ok(false),
         }
         self.update(state, false)?;

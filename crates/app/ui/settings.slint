@@ -21,6 +21,14 @@ export component Settings inherits ScrollView {
     in property <Summary> stats;
     in property <string> status;
     in property <bool> connected;
+    in property <bool> demo;
+    in property <bool> managing;
+    in property <bool> can-register;
+    in property <bool> sign-in;
+    in property <string> tracker-error;
+    in-out property <int> tracking-choice;
+    callback manage(string);
+    callback remember();
     in property <bool> paused;
     in property <bool> background-on;
     callback command(int,bool);
@@ -29,7 +37,7 @@ export component Settings inherits ScrollView {
     private property <string> pos-y:prefs.py;
     changed prefs=>{pos-x=prefs.px;pos-y=prefs.py;}
     horizontal-scrollbar-policy:always-off;content-width:self.visible-width;
-    content-height:max(self.visible-height,86 * T.u);
+    content-height:max(self.visible-height,98 * T.u);
     body := Rectangle {
         width:min(120 * T.u,root.width - 6 * T.u);x:(root.width - self.width)/2;y:0px;
         Title {x:0px;y:0px;height:11 * T.u;text:"Settings";font-size:3 * T.u;}
@@ -46,22 +54,36 @@ export component Settings inherits ScrollView {
                 }
             }
         }
-        Panel {y:29 * T.u;height:16 * T.u;
+        Panel {y:29 * T.u;height:28 * T.u;
             VerticalLayout {padding:2 * T.u;spacing:T.u;
                 HorizontalLayout {spacing:2 * T.u;
                     Title {text:"Tray daemon";}
-                    Label {text:root.status;color:root.connected ? T.teal : T.muted;horizontal-stretch:1;}
+                    Label {text:root.demo ? "Read-only demo" : root.managing ? "Working…" : root.tracker-error!="" ? root.tracker-error : root.status;overflow:elide;color:root.connected ? T.teal : T.muted;horizontal-stretch:1;}
                 }
                 HorizontalLayout {spacing:T.u;
-                    Label {text:"Tracking";horizontal-stretch:1;}
-                    Btn {label:root.paused ? "Resume" : "Pause";disabled:!root.connected;outline:true;clicked=>{root.command(2,!root.paused);}}
-                    Rectangle {width:3 * T.u;}
+                    Btn {label:root.connected ? "Stop" : "Start tracking";outline:true;disabled:root.demo || root.managing;clicked=>{root.manage(root.connected ? "stop" : "start");}}
+                    Btn {label:"Restart";outline:true;disabled:!root.connected || root.managing;clicked=>{root.manage("restart");}}
+                    Btn {label:root.paused ? "Resume" : "Pause";disabled:!root.connected || root.managing;outline:true;clicked=>{root.command(2,!root.paused);}}
+                    Rectangle {horizontal-stretch:1;}
                     Label {text:"Background apps";}
-                    Btn {label:!root.connected ? "—" : root.background-on ? "On" : "Off";active:root.background-on;disabled:!root.connected;outline:true;clicked=>{root.command(4,!root.background-on);}}
+                    Btn {label:!root.connected ? "—" : root.background-on ? "On" : "Off";active:root.background-on;disabled:!root.connected || root.managing;outline:true;clicked=>{root.command(4,!root.background-on);}}
+                }
+                HorizontalLayout {spacing:T.u;
+                    Label {text:"Track on app launch";}
+                    Btn {label:root.tracking-choice==1 ? "On" : "Off";outline:true;active:root.tracking-choice==1;disabled:root.demo || root.managing;
+                        clicked=>{root.tracking-choice=root.tracking-choice==1 ? 0 : 1;root.remember();}}
+                    Rectangle {horizontal-stretch:1;}
+                    Label {text:"Start with Windows";}
+                    Btn {label:root.can-register ? (root.sign-in ? "On" : "Off") : "—";outline:true;active:root.sign-in;disabled:!root.can-register || root.managing;
+                        clicked=>{root.manage("startup");}}
+                }
+                HorizontalLayout {spacing:T.u;
+                    Label {text:root.connected ? "Closing this window keeps tracking active." : "Starting also enables tracking on app launch.";horizontal-stretch:1;overflow:elide;color:T.muted;}
+                    Btn {label:"Quit Chrono";outline:true;disabled:root.managing;clicked=>{root.manage("quit");}}
                 }
             }
         }
-        Panel {y:47 * T.u;height:36 * T.u;
+        Panel {y:59 * T.u;height:36 * T.u;
             HorizontalLayout {padding:2 * T.u;spacing:2 * T.u;
                 VerticalLayout {spacing:T.u;horizontal-stretch:1;
                     HorizontalLayout {

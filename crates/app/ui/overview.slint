@@ -14,6 +14,15 @@ export component OverviewWindow inherits Window {
     preferred-width: 160 * T.u; preferred-height: 100 * T.u;
     default-font-family: "Inter"; default-font-size: T.normal; background: T.bg;
     in property <bool> demo;
+    in-out property <int> tracking-choice:-1;
+    in property <int> retention:30;
+    in property <bool> managing;
+    in property <bool> bounded;
+    in property <bool> can-register;
+    in property <bool> sign-in;
+    in property <string> tracker-error;
+    callback manage(string);
+    private property <bool> welcome:!demo && !connected && tracking-choice<0;
     in-out property <bool> checking;
     in property <string> database-error;
     in property <string> today-label;
@@ -133,6 +142,7 @@ export component OverviewWindow inherits Window {
     focus := FocusScope {
         x: sidebar.width + T.hair; width: parent.width - self.x;
         key-pressed(e)=>{
+            if root.welcome {return reject;}
             if root.menu && e.text.to-lowercase()=="l" {T.is-dark=false;root.menu=false;return accept;}
             if root.menu && e.text.to-lowercase()=="d" {T.is-dark=true;root.menu=false;return accept;}
             if e.text==Key.Escape && root.info=="" && root.drawer {root.drawer=false;return accept;}
@@ -171,6 +181,10 @@ export component OverviewWindow inherits Window {
         }
         if root.view==4: Settings {
             prefs <=> root.prefs;stats:root.today-stats;status:root.tracking-status;
+            demo:root.demo;managing:root.managing;can-register:root.can-register;sign-in:root.sign-in;
+            tracker-error:root.tracker-error;manage(action)=>{root.manage(action);}
+            tracking-choice <=> root.tracking-choice;
+            remember=>{root.configure();}
             connected:root.connected;paused:root.paused;background-on:root.background-on;
             command(field,on)=>{root.command(field,on);}
             place(x,y)=>{root.place(x,y);}
@@ -337,6 +351,25 @@ export component OverviewWindow inherits Window {
         }
         if root.toast!="": Panel { x:2 * T.u;y:parent.height - 8 * T.u;width:parent.width - 4 * T.u;height:6 * T.u;background:T.raised;
             Label {text:root.toast;horizontal-alignment:center;}
+        }
+    }
+    if root.welcome: Rectangle {
+        background:T.bg;
+        TouchArea {}
+        Panel {width:68 * T.u;height:48 * T.u;
+            VerticalLayout {padding:4 * T.u;spacing:2 * T.u;
+                HorizontalLayout {spacing:2 * T.u;height:5 * T.u;
+                    Image {source:@image-url("../../chrono.svg");width:5 * T.u;}
+                    Title {text:"Welcome to Chrono";font-size:3 * T.u;horizontal-stretch:1;}
+                }
+                Label {text:"Track app usage on this PC?";font-size:T.heading;color:T.ink;}
+                Label {text:"Chrono saves app names and executable paths, time in each window state, CPU, memory and estimated battery usage locally. You can pause tracking from the tray.";wrap:word-wrap;}
+                Label {text:"Starting enables tracking when Chrono opens. Closing the dashboard keeps tracking active. Windows sign-in is a separate opt-in in Settings.";wrap:word-wrap;color:T.muted;}
+                HorizontalLayout {spacing:T.u;height:4 * T.u;
+                    Btn {label:"Continue without tracking";outline:true;clicked=>{root.manage("decline");}}
+                    Btn {label:"Start tracking";active:true;clicked=>{root.manage("start");}}
+                }
+            }
         }
     }
 }

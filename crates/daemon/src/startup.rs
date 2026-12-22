@@ -10,12 +10,17 @@ const RUN: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 const NAME: PCWSTR = w!("Screentime");
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum State {
+/// Comparison with the proposed per-user startup command.
+pub enum State {
+    /// No registration.
     Off,
+    /// Exact match.
     On,
+    /// A different command needs review.
     Stale,
 }
-pub(crate) fn command(exe: &Path, db: &Path, days: i64, bg: bool) -> Result<String> {
+/// Build the quoted startup command for the daemon.
+pub fn command(exe: &Path, db: &Path, days: i64, bg: bool) -> Result<String> {
     ensure!(
         exe.is_absolute() && db.is_absolute(),
         "absolute paths required"
@@ -31,9 +36,13 @@ pub(crate) fn command(exe: &Path, db: &Path, days: i64, bg: bool) -> Result<Stri
     );
     Ok(value)
 }
-pub(crate) trait Registration {
+/// Per-user command store.
+pub trait Registration {
+    /// Read the registered command.
     fn get(&self) -> Result<Option<String>>;
+    /// Write or remove the command.
     fn put(&mut self, value: Option<&str>) -> Result<()>;
+    /// Compare the current command.
     fn state(&self, cmd: &str) -> Result<State> {
         Ok(match self.get()? {
             None => State::Off,
@@ -41,12 +50,14 @@ pub(crate) trait Registration {
             _ => State::Stale,
         })
     }
+    /// Toggle the selected command after user interaction.
     fn toggle(&mut self, cmd: &str) -> Result<()> {
         let value = (self.state(cmd)? != State::On).then_some(cmd);
         self.put(value)
     }
 }
-pub(crate) struct Registry;
+/// Windows sign-in registry for the current user.
+pub struct Registry;
 impl Registration for Registry {
     fn get(&self) -> Result<Option<String>> {
         let mut buf = [0u16; 1024];

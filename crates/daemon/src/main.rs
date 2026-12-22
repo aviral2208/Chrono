@@ -29,6 +29,12 @@ mod runtime {
         /// Include processes without tracked windows.
         #[arg(long)]
         track_background: bool,
+        /// Restore manual pause across an explicit restart.
+        #[arg(long)]
+        paused: bool,
+        /// The dashboard reports launch failures.
+        #[arg(long, hide = true)]
+        managed: bool,
         /// Days of raw history to retain.
         #[arg(long, default_value_t = 30)]
         retention_days: i64,
@@ -83,6 +89,7 @@ mod runtime {
             o.db.canonicalize()?,
             o.retention_days,
             o.track_background,
+            o.paused,
         )?;
         let completion = desktop.completion();
         let health = desktop.health();
@@ -115,7 +122,7 @@ fn main() -> anyhow::Result<()> {
     let result = runtime::run();
     if let Err(err) = &result {
         tracing::error!("daemon failed");
-        if !std::env::args_os().any(|arg| arg == "--no-tray") {
+        if !std::env::args_os().any(|arg| arg == "--no-tray" || arg == "--managed") {
             use windows::{
                 core::{w, HSTRING},
                 Win32::UI::WindowsAndMessaging::*,
@@ -135,5 +142,3 @@ fn main() -> anyhow::Result<()> {
 }
 #[cfg(windows)]
 mod icons;
-#[cfg(windows)]
-mod startup;

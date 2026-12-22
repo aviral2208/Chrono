@@ -47,9 +47,15 @@ interval. Never add speculative seconds to historical totals.
 
 ## R2 · Application lifecycle · v0.4
 
-- [ ] First-run consent, explicit start, stop and restart, one dashboard and widget.
-- [ ] Tray activation, startup choice, close policy, crash recovery and graceful final flush.
-- [ ] Verify clean launch without developer tools and release unused dashboard resources.
+- [x] Offer tracking or read-only use on first launch. Remember the choice per database.
+- [x] Start, stop and restart from Settings. Restore pause, retention and background on restart.
+- [x] Activate one dashboard and widget per database, Windows session and demo/live mode.
+- [x] Restore the dashboard from the tray. Separate tracking on app launch from sign-in.
+- [x] Release dashboard models and worker caches while keeping the widget alive.
+- [x] Report a lost tracker, allow manual recovery and await a clean exit before restart.
+- [x] Check the release pair in a fresh directory with developer tools off PATH.
+- [ ] At installer validation, exercise sign-in and uninstall on a disposable Windows profile.
+      Keep the normal workstation's startup configuration untouched.
 
 ## R3 · Settings and widget · v0.5
 
@@ -114,7 +120,31 @@ interval. Never add speculative seconds to historical totals.
   moved from 19 to 20 December. Selecting 19 December manually kept that
   date selected when the clock advanced to 21 December.
 - R1 used isolated paths only. Real first-run consent and daemon startup
-  belong to R2. Verify sustained use and physical sleep in R4/R5. The
+  were deferred to R2. Verify sustained use and physical sleep in R4/R5. The
   dashboard checks every five seconds while visible. With only a widget
   active, the reader checks every 30 seconds. With neither visible nor
   enabled there are no scheduled database reads.
+
+### R2 · 2026-12-23 · Windows lifecycle
+
+- A temporary Slint driver exercised the same app code and the release daemon
+  against new database paths with a 30-second deadline per worker. Declining
+  left the database absent. Start created it. Pause survived restart. Stop
+  disabled tracking on dashboard launch. A subsequent Start reconnected.
+  The log recorded three starts and three clean stops, including Quit Chrono.
+- Two widget requests activated the existing UI. Closing the dashboard left
+  the widget and tracker active and cleared the dashboard models. Delivering
+  the left-click notification to the matching test tray restored the dashboard
+  and loaded fresh data. The notification was injected in the test session.
+- Two unmodified release executables launched from a fresh directory with
+  only Windows directories on PATH. A fresh launch left tracking off. With
+  the saved opt-in, the duplicate exited successfully and the original stayed
+  responsive. Closing it left the bounded daemon running until its deadline.
+  This check used the development laptop. A clean VM is still due in R7.
+- A four-second worker deadline exercised loss of the coordinator and manual
+  recovery. Chrono reports the disconnect instead of silently restarting
+  collection. Physical crash and unexpected power loss remain R4 checks.
+- Sign-in is disabled in bounded dashboard runs. Existing registration tests
+  use a fake store. No real Run-key changes, personal database access or
+  startup registration were needed. Sustained widget memory measurements
+  belong to R5.

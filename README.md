@@ -85,9 +85,13 @@ Only one `track` process can own a database at a time. It holds an exclusive OS 
 
 ## Windows dashboard
 
-Build with `cargo build --locked --release -p screentime-app`. Open
+Build with `cargo build --locked --release -p screentime-app -p screentime-daemon`.
+Keep both executables in the same directory. Open
 `target\release\screentime-app.exe` without arguments to read the same
-database as the daemon. Start the daemon separately when you want tracking.
+database as the daemon. On first launch choose **Start tracking** to run the
+local collector now and on subsequent dashboard launches, or **Continue
+without tracking** to browse existing history. You can change that choice
+in Settings. Starting with Windows requires a separate opt-in.
 The dashboard opens read-only and retries if the file is missing or busy.
 Use `--db <path>` to override the path. This also uses the current clock.
 
@@ -112,7 +116,7 @@ cargo run --release -p screentime-app -- --demo --db .scratch/chrono-review.db
 Use Ctrl+K then L or D for appearance. Chrono animations default to On
 independently of Windows. Toggle them in Appearance in the preference file beside the database.
 Chrono opens on Home (Ctrl+0). Choose Customize to arrange modules. Append
-`--widget` to the demo command for a standalone widget, optionally with
+`--widget` to the demo command to open just the widget, optionally with
 `--on-top`. Use Ctrl+1 for Overview, Ctrl+2 for Apps, or Ctrl+3 for Activity.
 Press / to find applications by name or path. Select a column to sort and
 an app to inspect its resource history. Escape closes the detail drawer.
@@ -127,10 +131,19 @@ include observed zero days and exclude missing days. The optional stack
 counts simultaneous applications separately. The battery estimate is in Wh.
 
 Open Settings with Ctrl+, to adjust the application and desktop widget.
-A running tray daemon using the same database exposes pause and background
-controls for its current session. Demo mode disables daemon controls.
-Settings never start collection or change Windows startup. The existing package,
-executable, storage and Windows startup identifiers remain unchanged.
+Use Start, Pause, Resume, Restart or Stop to manage a matching tracker.
+Pause preserves the session. Stop also disables tracking on dashboard launch.
+Restart preserves manual pause, background tracking and retention. If the
+tracker exits unexpectedly, check Settings and start it again. Demo mode
+disables tracking commands.
+
+Opening the same database again activates the existing dashboard. Closing
+the dashboard keeps the daemon and any enabled widget running. The widget
+arrow reopens the dashboard. Quit Chrono in Settings or the tray ends the
+session for this database and asks the tracker to flush pending data. The
+next launch still honors the saved launch preference. For a temporary
+diagnostic database pass `--db <isolated-path> --run-for 30` to bound
+each dashboard-launched tracker. This does not limit the dashboard itself.
 
 ## Windows daemon
 
@@ -140,8 +153,8 @@ For a separate run use `--db .\target\trial\usage.db`. Options include
 `--track-background`, `--retention-days 30` and `--debug`. For diagnostics
 pair `--no-tray` with `--run-for 60`. Only one writer can own a database.
 The notification icon uses the Chrono clock. Look for the
-Chrono tooltip in hidden icons. Click to pause, resume, toggle background
-tracking, open folders or exit. Pause survives lock and sleep transitions.
+Chrono tooltip in hidden icons. Left-click to open the dashboard. Right-click
+to pause, resume, toggle background tracking, open folders or quit. Pause survives lock and sleep transitions.
 
 Start with Windows is opt-in. The menu saves an absolute launch command under
 the current user's Run key, including the current database, retention and

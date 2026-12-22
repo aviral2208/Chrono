@@ -15,6 +15,7 @@ use windows::{
     },
 };
 const HEALTH: u32 = WM_APP + 5;
+const OPEN_UI: u32 = WM_APP + 7;
 const SHOW_MENU: u32 = WM_APP + 6;
 const CHANGE: u32 = WM_APP + 1;
 const FINISHED: u32 = WM_APP + 2;
@@ -29,7 +30,16 @@ unsafe extern "system" fn dispatch(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -
             // Queue a distinct command so the popup runs outside the callback.
             CALLBACK => {
                 if matches!(l.0 as u32, WM_RBUTTONUP | WM_LBUTTONUP) {
-                    let _ = PostMessageW(Some(hwnd), SHOW_MENU, WPARAM(0), LPARAM(0));
+                    let _ = PostMessageW(
+                        Some(hwnd),
+                        if l.0 as u32 == WM_LBUTTONUP {
+                            OPEN_UI
+                        } else {
+                            SHOW_MENU
+                        },
+                        WPARAM(0),
+                        LPARAM(0),
+                    );
                 }
                 LRESULT(0)
             }
@@ -85,6 +95,7 @@ impl Desktop {
         folder: std::path::PathBuf,
         days: i64,
         background: bool,
+        paused: bool,
     ) -> Result<Self> {
         // SAFETY: Static class name and callback, no create parameters, same-thread
         // lifetime for registration, dispatch and destruction.
@@ -122,10 +133,18 @@ impl Desktop {
                 status: Status::default(),
                 key: screentime_daemon::key(&folder)?,
             };
+            SetPropW(
+                hwnd,
+                screentime_daemon::RETENTION,
+                Some(HANDLE(days as *mut _)),
+            )?;
             WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION)?;
             window
         };
         window.status.background = background;
+        if paused {
+            window.status.send(tx, Control::Set(Reason::Manual, true))?;
+        }
         for e in WindowsSession.current()? {
             window.status.send(tx, command(e))?;
         }
@@ -193,6 +212,11 @@ impl Desktop {
                         t.update(&self.status, true)?;
                     }
                 }
+                OPEN_UI => {
+                    if let Some(t) = &self.tray {
+                        t.open_dashboard();
+                    }
+                }
                 SHOW_MENU => {
                     if let Some(t) = &mut self.tray {
                         if t.popup(&mut self.status, tx)? {
@@ -231,6 +255,7 @@ impl Drop for Desktop {
         unsafe {
             let _ = WTSUnRegisterSessionNotification(self.hwnd);
             let _ = RemovePropW(self.hwnd, &self.key);
+            let _ = RemovePropW(self.hwnd, screentime_daemon::RETENTION);
             let _ = DestroyWindow(self.hwnd);
         }
     }

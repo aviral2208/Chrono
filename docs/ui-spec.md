@@ -129,10 +129,19 @@ Application preferences and the managed widget persist in
 the same daily snapshot. Closing the dashboard leaves an enabled widget running.
 Use the widget arrow to reopen Chrono and × to disable the widget.
 
-The tray section contacts the running coordinator for the same canonical
-database. Commands affect manual pause and background tracking for this
-session. Session lock, sleep and disconnect remain independent. No task
-starts a tracker automatically. Status is refreshed while Settings is open.
+The welcome screen offers tracking or read-only use. An explicit Start
+enables Track on app launch for this database. Stop clears it. Starting
+with Windows remains a separate opt-in. An existing daemon keeps its own
+lifecycle. Demo mode disables management. If the tracker disappears the
+dashboard reports the loss and offers a user-initiated start.
+
+Settings and the tray address the matching Windows session and canonical
+database. Opening Chrono again restores the existing dashboard. Restart
+waits for the worker to exit cleanly, then restores retention, background
+tracking and manual pause. Session lock, sleep and disconnect remain
+independent. A stale sign-in registration requires explicit tray review.
+Closing with a widget enabled clears dashboard models and analytics
+caches. Quit Chrono asks the matching daemon to flush and exits the UI.
 
 Wallpaper mode uses a normal bottom-of-stack tool window. Once per second
 it checks for visible maximized windows on its monitor, skipping minimized
@@ -142,9 +151,9 @@ physical pixels across the virtual desktop. Negative coordinates are valid.
 Move or drag by the title. Coordinates are constrained to a monitor work area.
 
 Choose screen time, CPU or memory and toggle chart and secondary line
-independently. The preview shares the widget component. The separate
-`--widget` command runs a standalone daily view with a 30-second check and
-optional `--on-top`. It reads the settings once on startup.
+independently. The preview shares the widget component. The
+`--widget` command activates the same widget, with optional `--on-top`.
+When started alone it leaves the dashboard hidden until requested.
 
 ## Performance and verification
 

@@ -1,6 +1,6 @@
 //! Poll a read-only connection off the UI thread. No tracker ownership or migrations.
 use crate::{
-    generated::{OverviewWindow, Summary, WidgetWindow},
+    generated::{OverviewWindow, Summary},
     overview::{self, Request},
     Job,
 };
@@ -29,6 +29,9 @@ pub struct Options {
     pub widget: bool,
     #[arg(long, requires = "widget")]
     pub on_top: bool,
+    /// Limit a dashboard-launched tracker to an isolated diagnostic run.
+    #[arg(long,requires="db",value_parser=clap::value_parser!(u64).range(1..=86400))]
+    pub run_for: Option<u64>,
 }
 
 #[derive(Clone, Copy)]
@@ -43,9 +46,6 @@ impl Clock {
     }
     pub fn now(self) -> DateTime<Utc> {
         self.0.unwrap_or_else(Utc::now)
-    }
-    pub fn demo(self) -> bool {
-        self.0.is_some()
     }
 }
 
@@ -219,40 +219,4 @@ pub fn schedule(
         }
     });
     timer
-}
-
-pub fn standalone(
-    view: &WidgetWindow,
-    path: &Path,
-    clock: Clock,
-    initial: Request,
-) -> anyhow::Result<Timer> {
-    let (send, rx) = mpsc::sync_channel(1);
-    let weak = view.as_weak();
-    let path = path.to_owned();
-    std::thread::Builder::new()
-        .name("widget-reader".into())
-        .spawn(move || {
-            let mut source = Source::default();
-            while rx.recv().is_ok() {
-                let q = Request {
-                    today: clock.now(),
-                    ..initial
-                };
-                if let Some(stats) = source.daily(&path, q) {
-                    if weak
-                        .upgrade_in_event_loop(move |view| view.set_stats(stats))
-                        .is_err()
-                    {
-                        break;
-                    }
-                }
-            }
-        })?;
-    send.send(())?;
-    let timer = Timer::default();
-    timer.start(TimerMode::Repeated, Duration::from_secs(30), move || {
-        let _ = send.try_send(());
-    });
-    Ok(timer)
 }

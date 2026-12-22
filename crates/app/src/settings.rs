@@ -1,4 +1,4 @@
-//! Preferences for the explicit preview database and live, session-only daemon commands.
+//! Per-database preferences, daemon status and managed widget.
 use crate::{
     desktop,
     generated::{OverviewWindow, Preferences, WidgetWindow},
@@ -16,6 +16,10 @@ use std::{
 #[serde(deny_unknown_fields)]
 struct Config {
     version: u8,
+    #[serde(default)]
+    track_on_open: Option<bool>,
+    #[serde(default = "default_retention")]
+    retention: i32,
     dark: bool,
     reduced: bool,
     enabled: bool,
@@ -26,10 +30,15 @@ struct Config {
     chart: bool,
     comparison: bool,
 }
+fn default_retention() -> i32 {
+    30
+}
 impl Default for Config {
     fn default() -> Self {
         Self {
             version: 1,
+            track_on_open: None,
+            retention: default_retention(),
             dark: true,
             reduced: false,
             enabled: false,
@@ -51,7 +60,7 @@ impl Config {
         };
         let config: Self = toml::from_str(&data)?;
         anyhow::ensure!(
-            config.version == 1 && (0..=2).contains(&config.metric),
+            config.version == 1 && config.retention > 0 && (0..=2).contains(&config.metric),
             "Unsupported settings"
         );
         Ok(config)
@@ -71,6 +80,12 @@ impl Config {
         let p = ui.get_prefs();
         let config = Self {
             version: 1,
+            track_on_open: match ui.get_tracking_choice() {
+                0 => Some(false),
+                1 => Some(true),
+                _ => None,
+            },
+            retention: ui.get_retention(),
             dark: ui.get_dark(),
             reduced: ui.get_reduced(),
             enabled: p.enabled,
@@ -125,6 +140,33 @@ fn tracker(ui: &OverviewWindow, path: &Path) {
             .as_ref()
             .and_then(|k| daemon::contact(k, change).ok())
             .unwrap_or(0);
+        if flags == 0 && ui.get_connected() && !ui.get_managing() {
+            ui.set_tracker_error("Tracker stopped. Start it again to resume.".into());
+            ui.invoke_warn("Tracker stopped. Open Settings to restart.".into());
+        }
+        if flags != 0 {
+            ui.set_tracker_error("".into());
+            if let Some(days) = daemon::key(&path)
+                .ok()
+                .and_then(|key| daemon::retention(&key))
+            {
+                if days != ui.get_retention() {
+                    ui.set_retention(days);
+                    ui.invoke_configure();
+                }
+            }
+        }
+        if ui.get_view() == 4 {
+            let state = if flags != 0 && !ui.get_bounded() {
+                crate::lifecycle::executable()
+                    .ok()
+                    .and_then(|exe| daemon::sign_in(&path, &exe, None).ok())
+            } else {
+                None
+            };
+            ui.set_can_register(state.is_some());
+            ui.set_sign_in(state.unwrap_or(false));
+        }
         ui.set_connected(flags != 0);
         ui.set_paused(flags & daemon::PAUSED != 0);
         ui.set_background_on(flags & daemon::BACKGROUND != 0);
@@ -162,55 +204,13 @@ fn file(db: &Path) -> PathBuf {
     name.into()
 }
 
-pub fn standalone(
-    path: &Path,
-    initial: crate::overview::Request,
-    clock: crate::live::Clock,
+pub fn install(
+    ui: &OverviewWindow,
+    db: &Path,
     light: bool,
+    widget_only: bool,
     top: bool,
 ) -> anyhow::Result<()> {
-    let cfg = Config::read(&file(path))?;
-    let view = WidgetWindow::new()?;
-    setup(&view);
-    let mut p = cfg.prefs();
-    p.top |= top;
-    view.set_prefs(p);
-    let _reader = crate::live::standalone(&view, path, clock, initial)?;
-    view.set_dark(cfg.dark && !light);
-    let weak = view.as_weak();
-    view.on_dismiss(move || {
-        if let Some(view) = weak.upgrade() {
-            let _ = view.hide();
-        }
-    });
-    view.on_open_dashboard({
-        let path = path.to_owned();
-        move || {
-            if let Ok(exe) = std::env::current_exe() {
-                let _ = std::process::Command::new(exe)
-                    .arg("--db")
-                    .arg(&path)
-                    .args(clock.demo().then_some("--demo"))
-                    .spawn();
-            }
-        }
-    });
-    view.show()?;
-    desktop::refresh(&view, true);
-    let timer = Timer::default();
-    let weak = view.as_weak();
-    {
-        timer.start(TimerMode::Repeated, Duration::from_secs(1), move || {
-            if let Some(view) = weak.upgrade() {
-                desktop::refresh(&view, false);
-            }
-        });
-    }
-    slint::run_event_loop()?;
-    Ok(())
-}
-
-pub fn install(ui: &OverviewWindow, db: &Path, light: bool) -> anyhow::Result<()> {
     let file = file(db);
     let cfg = Config::read(&file);
     let writable = cfg.is_ok();
@@ -218,7 +218,12 @@ pub fn install(ui: &OverviewWindow, db: &Path, light: bool) -> anyhow::Result<()
     if !writable {
         ui.invoke_warn("Invalid settings file. Changes will be temporary.".into());
     }
-    ui.set_prefs(cfg.prefs());
+    ui.set_tracking_choice(cfg.track_on_open.map_or(-1, i32::from));
+    ui.set_retention(cfg.retention);
+    let mut prefs = cfg.prefs();
+    prefs.enabled |= widget_only;
+    prefs.top |= top;
+    ui.set_prefs(prefs);
     ui.set_dark(cfg.dark && !light);
     ui.set_reduced(cfg.reduced);
     tracker(ui, db);
@@ -235,11 +240,7 @@ pub fn install(ui: &OverviewWindow, db: &Path, light: bool) -> anyhow::Result<()
     let weak = ui.as_weak();
     widget.on_open_dashboard(move || {
         if let Some(ui) = weak.upgrade() {
-            let _ = ui.show();
-            let _ = ui.window().with_winit_window(|w| {
-                w.set_minimized(false);
-                w.focus_window();
-            });
+            crate::lifecycle::show(&ui);
         }
     });
     let weak = ui.as_weak();

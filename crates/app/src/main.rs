@@ -5,6 +5,7 @@ mod apps;
 mod charts;
 mod desktop;
 mod home;
+mod lifecycle;
 mod live;
 mod motion;
 mod overview;
@@ -47,6 +48,8 @@ fn app_row(a: overview::Row) -> AppRow {
     }
 }
 enum Job {
+    Shutdown,
+    Release,
     Home(home::Edit),
     Poll(bool),
     Overview(Request, bool),
@@ -72,7 +75,22 @@ fn main() -> anyhow::Result<()> {
     let path = options
         .db
         .unwrap_or_else(screentime_storage::default_db_path);
+    let path = std::path::absolute(path)?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
     let clock = live::Clock::new(options.demo)?;
+    use screentime_daemon::instance::{Instance, Request as Activation};
+    let request = if options.on_top {
+        Activation::Top
+    } else if options.widget {
+        Activation::Widget
+    } else {
+        Activation::Open
+    };
+    let Some(instance) = Instance::acquire(&path, options.demo, request)? else {
+        return Ok(());
+    };
     if std::env::var_os("SLINT_BACKEND").is_none() {
         slint::BackendSelector::new()
             .backend_name("winit".into())
@@ -88,13 +106,10 @@ fn main() -> anyhow::Result<()> {
         direction: 0,
         revision: 0,
     };
-    if options.widget {
-        return settings::standalone(&path, initial, clock, options.light, options.on_top);
-    }
     let ui = OverviewWindow::new()?;
     motion::install(&ui);
     ui.set_demo(options.demo);
-    settings::install(&ui, &path, options.light)?;
+    settings::install(&ui, &path, options.light, options.widget, options.on_top)?;
     if let Ok(size) = std::env::var("CHRONO_PREVIEW_SIZE") {
         if let Some((w, h)) = size.split_once('x') {
             ui.window()
@@ -109,6 +124,7 @@ fn main() -> anyhow::Result<()> {
     let worker_day = day_version.clone();
     let weak = ui.as_weak();
 
+    let instance_timer = lifecycle::install(&ui, &path, instance, send.clone(), options.run_for);
     let worker = std::thread::Builder::new()
         .name("analytics".into())
         .spawn(move || {
@@ -120,6 +136,15 @@ fn main() -> anyhow::Result<()> {
             let mut catalog = apps::Catalog::default();
             while let Ok(job) = receive.recv() {
                 let (q, live_update) = match job {
+                    Job::Shutdown => break,
+                    Job::Release => {
+                        home.invalidate();
+                        snapshot = Default::default();
+                        calendar = Default::default();
+                        catalog = Default::default();
+                        source.invalidate();
+                        continue;
+                    }
                     Job::Poll(full) => {
                         anchor.today = clock.now();
                         if !full {
@@ -389,6 +414,7 @@ fn main() -> anyhow::Result<()> {
         let id = day_version.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         let _ = tx.send(Job::Day(day as usize, id));
     });
+    let shutdown = send.clone();
     ui.on_action(move |action| {
         let Some(ui) = weak.upgrade() else { return };
         let mut q = selection.get();
@@ -406,10 +432,18 @@ fn main() -> anyhow::Result<()> {
             ui.set_loading(false);
         }
     });
-    ui.show()?;
+    if !options.widget {
+        ui.show()?;
+        ui.invoke_command(0, false);
+        if !options.demo && ui.get_tracking_choice() == 1 && !ui.get_connected() {
+            ui.invoke_manage("start".into());
+        }
+    }
     ui.invoke_poll();
     slint::run_event_loop()?;
+    instance_timer.stop();
     timer.stop();
+    let _ = shutdown.send(Job::Shutdown);
     drop(ui);
     worker
         .join()
