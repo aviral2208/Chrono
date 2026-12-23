@@ -63,8 +63,16 @@ export component Applications inherits Rectangle {
                     }
                 }
                 Rectangle {height:T.hair;background:T.border;}
-                if !root.busy && root.rows.length==0: Label {text:"No matches. Try another name or path.";horizontal-alignment:center;}
+                if !root.busy && root.rows.length==0: VerticalLayout {
+                    vertical-stretch:1;alignment:center;spacing:T.u;
+                    Title {text:root.query=="" ? "No apps recorded" : "No matching apps";horizontal-alignment:center;}
+                    Label {text:root.query=="" ? "Try another period." : "Try a different name or executable path.";horizontal-alignment:center;color:T.muted;}
+                    if root.query!="": HorizontalLayout {alignment:center;
+                        Btn {label:"Clear search";outline:true;clicked=>{root.query="";root.refresh();root.find();}}
+                    }
+                }
                 ListView {
+                    visible:root.busy || root.rows.length>0;
                     for item[index] in root.rows: Rectangle {
                         private property <string> identity: item.stats.path;
                         init => {root.request-icon(index,self.identity);}

@@ -27,6 +27,13 @@ fn main() -> Result<()> {
     let span = w.ranges(&Local)?;
     let range = span.previous.start..span.current.end;
     let rows = reader.snapshot(range.clone())?;
+    ensure!(
+        rows.windows(2).all(|pair| {
+            let [a, b] = pair else { return false };
+            (a.start, &a.app_id) < (b.start, &b.app_id)
+        }),
+        "duplicate or out-of-order snapshot observation"
+    );
     let totals = summary(&rows);
     let by_day = reader.query_range(QueryGranularity::Day, range.start, range.end, None)?;
     ensure!(

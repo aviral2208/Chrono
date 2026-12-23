@@ -44,8 +44,8 @@ mod runtime {
         /// Omit the notification icon for diagnostics.
         #[arg(long)]
         no_tray: bool,
-        /// Automatically stop after this many seconds.
-        #[arg(long,value_parser=clap::value_parser!(u64).range(1..=86400))]
+        /// Stop after this many seconds (up to 72 hours plus a shutdown margin).
+        #[arg(long,value_parser=clap::value_parser!(u64).range(1..=259260))]
         run_for: Option<u64>,
     }
 

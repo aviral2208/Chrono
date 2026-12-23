@@ -1,8 +1,10 @@
 //! Build script compiling `.slint` UI definitions into Rust modules.
 
-fn main() {
+#[path = "../windows_resources.rs"]
+mod windows_resources;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=ui");
-    if let Err(err) = slint_build::compile("ui/overview.slint") {
-        panic!("failed to compile Slint UI: {err}");
-    }
+    slint_build::compile("ui/overview.slint")?;
+    windows_resources::embed("Chrono desktop dashboard")
 }

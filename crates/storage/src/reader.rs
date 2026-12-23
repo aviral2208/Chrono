@@ -133,7 +133,7 @@ impl Reader {
         let mut stmt = self.conn.prepare(&format!(
             "SELECT a.exe_path, u.* FROM (
                 {fresh}
-             ) u JOIN apps a ON a.id = u.app_id ORDER BY ts, a.exe_path"
+             ) u JOIN apps a ON a.id = u.app_id"
         ))?;
         let mut rows = stmt.query([range.start, range.end])?;
         let mut out = Vec::new();
@@ -173,6 +173,10 @@ impl Reader {
                 },
             });
         }
+        // Sort the owned rows after interning paths. SQLite would otherwise
+        // carry a full executable path in every record of its temporary sort.
+        drop(rows);
+        out.sort_unstable_by(|a, b| a.start.cmp(&b.start).then_with(|| a.app_id.cmp(&b.app_id)));
         Ok(out)
     }
 }

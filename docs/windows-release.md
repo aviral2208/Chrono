@@ -80,6 +80,7 @@ interval. Never add speculative seconds to historical totals.
 
 ## R5 · Performance · v0.7
 
+- [x] R5.1 audit at `a051817`. See the [measurement matrix](perf.md#r5-windows-measurements).
 - [ ] Follow the [measurement protocol](perf.md) for active, idle, battery and locked sessions.
 - [ ] Measure dashboard, daemon and widget separately and together for 30 min, 2 h and 8 h.
 - [ ] Check 24/72-hour growth, large histories, database size, startup and hidden refreshes.
@@ -92,7 +93,14 @@ interval. Never add speculative seconds to historical totals.
 
 ## R7 · Packaging · v0.9
 
-- [ ] Build per-user installer and portable ZIP. Verify clean install, upgrade and uninstall.
+- Local presentation preview prepared during the R5 pause with
+  `scripts/build-local.ps1`. The copied dashboard opened with the demo
+  shortcut arguments and closed cleanly. This is separate from installer
+  and distribution verification.
+- [x] Build [per-user MSI and portable ZIP previews](packaging.md), verify
+  package contents and compute SHA-256 checksums.
+- [ ] Validate Windows Installer tables with ICE, then test clean install,
+  sign-in, repair, in-use upgrades, rollback and uninstall on a disposable VM.
 - [ ] Preserve existing history and preferences. Verify startup removal and data retention.
 - [ ] Review dependencies, signing, notices, MIT/Apache texts, Inter and Slint attribution.
 
@@ -240,3 +248,137 @@ interval. Never add speculative seconds to historical totals.
   hourly and daily totals each contained 396 focused, 128 visible and 1,488
   hidden app-seconds, with 680 CPU and 680 memory samples. The live database
   was isolated from personal history. R4 is closed for this release pair.
+
+### R5 progress, 2026-12-23
+
+- R5.2 added isolated release launch, five-second CSV checkpoints, power
+  and idle grouping, gap filtering and paired reporting. Extended standalone
+  daemon diagnostics to 72 h plus one minute. GUI-only smoke passed.
+  Live pairing and application-level timings remain open.
+- R5.3 [pilot results](perf.md#r5-pilot-evidence-2026-12-23) cover synthetic
+  collection and a one-minute seeded widget only. Review the 30-minute
+  wallpaper trial under ignored perf-results before counting any duration.
+- Locked builds, fmt and strict Clippy passed. Full no-fail-fast run passed
+  83 of 85. Both daemon process failures require a desktop retest after
+  WTS access denied and the missing session window. No R5 gate closed.
+
+### R5.3 and R5.4 partial progress, 2026-12-23
+
+- The earlier 30-minute trial ended at 325.70 s. Excluded from acceptance.
+  The new 400-day wallpaper pilot completed 60 s at 25.55 MiB mean.
+  The summary supports elapsed-time windows for reviewing distinct phases.
+- [Large-history comparison](perf.md#r53-and-r54-large-history-comparison-2026-12-23)
+  across three alternating rounds reduced median two-year snapshot and
+  summary from 80.31 to 53.06 ms. Kept sorting in storage after interning.
+  Verified ordering, uniqueness, focused totals and all 11 synthetic scenarios.
+- WTS access denied again. Live daemon, paired and sustained gates remain
+  open. Resume with a 60 s daemon pilot from interactive PowerShell before
+  the 30-minute matrix. No R5 budget claimed.
+- R5 runner and summary now support Windows PowerShell 5.1. Validated
+  with an isolated seeded widget. The daemon still needs interactive WTS access.
+- Interactive daemon pilot succeeded on 2026-12-23. Verified 12 active AC
+  intervals and clean shutdown against the local files. Mean CPU 0.0277%,
+  mean working set 19.55 MiB. R5.5 next pairs daemon and wallpaper widget.
+  Idle, sustained and combined acceptance remain open.
+- R5.5 verified the [30-minute wallpaper pair](perf.md#r55-daemon-and-wallpaper-widget-2026-12-23)
+  on active AC. All 360 intervals paired, 0.0672% machine CPU and 46.66 MiB
+  mean combined resident memory. Both targets met for this configuration.
+  Repeat for 2 h with an awake idle segment and compare memory trends.
+  Other configurations and sustained gates remain open.
+
+### R6 Windows branding and visual review, 2026-12-23
+
+The two-hour R5 trial is deferred by request. Other R5 gates remain open.
+The app and daemon embed the same SVG as the tray and widget, rasterized
+at 16, 20, 24, 32, 40, 48, 64, 96, 128 and 256 px. Both local copies
+matched their locked release builds. Checked each embedded icon group and
+image resource plus Windows version metadata. Product is Chrono, version
+is the current Cargo version (0.1.0). Chrono contributors is a provisional
+company label pending publisher selection. No signing identity implied.
+The build uses Windows SDK rc.exe. Set RC for a nonstandard SDK location.
+
+First launch now explains collection, background use and optional Windows
+startup. Updated About credits. Captured first launch at 900x600 dark 100%
+and 1440x960 light 150%, and seeded Home at 1366x768 light 100%.
+A temporary Slint review executable exercised Ctrl+1/2/3 and Ctrl+comma
+from Home on synthetic data. Reviewed the five views at 1366x768 light
+125% and 3840x2160 dark 200% via renderer snapshots. Native 4K capture
+was cropped and excluded. Local images are under Chrono-local/Review.
+These are simulated scale checks. Physical DPI changes, complete keyboard
+focus and widget checks, error states and About layout still need review.
+Fmt and strict Clippy passed. 83/85 tests passed, with the same two
+restricted-session daemon failures. Packaging and publication remain open.
+
+### R6 keyboard navigation and recovery, 2026-12-23
+
+- Replaced the misleading Search button with Quick actions (Ctrl+K).
+  Added period and view selection, app search, appearance and motion
+  controls. Ctrl+Left and Ctrl+Right cycle Settings tabs. Focus rings
+  render above button fills and the menu wraps Tab and Shift+Tab.
+- An offline dashboard offers a direct path to Tracker settings and a
+  manual retry through the existing worker. Demo mode hides the local
+  history path. Unmatched app searches offer Clear search.
+- At 900x600, exercised the Slint keyboard routes on isolated demo data.
+  Reviewed all five Settings tabs, Year with a four-digit hour total,
+  unmatched search, light and dark menus, Enter to disable animations,
+  focus wrapping and Escape. Restoring a missing synthetic file and
+  invoking retry populated Home before the next scheduled check.
+  Added 11 review captures under Chrono-local/Review. Rebuilt both local
+  shortcuts and verified both executable hashes against the release build.
+- Formatting and strict Clippy passed. 83/85 tests passed. The two daemon
+  subprocess checks still require interactive Windows access. Physical
+  monitor and DPI transitions, extreme names, locale coverage, real
+  tracker recovery and wider keyboard traversal remain open. R5 two-hour
+  trial stays deferred.
+
+### R7 local packaging preview
+
+- Built Windows x64 0.1.0 per-user MSI (12,476,416 bytes) and portable ZIP
+  (12,926,853 bytes). These are unsigned internal previews. Recomputed both
+  published-to-disk hashes against dist/SHA256SUMS.txt. No network publication.
+- Both packages contain seven matched payload files. Expanded the embedded
+  MSI cabinet and ZIP and compared contents with the static runtime builds.
+  Checked MSI context, paths, shortcut, startup lookup and upgrade mappings.
+  No dynamic VCRUNTIME or MSVCP imports observed. PowerShell 5.1 and 7
+  packaging exercised. The extracted launcher opened from a path with spaces,
+  created isolated preferences in Data and rejected a missing daemon.
+- Reviewed the Slint About widget at 900x600. Included MIT, Apache, Inter
+  and third-party notices covering 317 package versions. Targeted RustSec
+  checks only. Full audit, rights review and signing decisions remain open.
+- Format and strict Clippy passed. Workspace 83/85 passed. The same two
+  daemon process tests require an interactive desktop. No installation or
+  registry changes on the normal profile. See docs/packaging.md for the VM
+  lifecycle matrix, including the unverified startup removal guard.
+
+### Publication preparation, 2026-12-24
+
+- Checked 74 commits and 441 distinct file contents reachable from local
+  refs, plus the current non-ignored tree. Pattern checks covered common
+  tokens, keys, email addresses, local paths and data filenames. Reviewed
+  both offline demo screenshots. Confirm author and committer email
+  visibility before publication. Repeat against all remote refs before
+  changing visibility. Keep the existing tag and history intact.
+- Added the demo walkthrough, development guide, privacy and reporting
+  policies, contributor guide, changelog and issue templates. Verify a
+  working private contact channel before opening the repository.
+- The Windows preview workflow requires a reviewed tag matching the numeric
+  package version with optional beta or rc suffix. Default dispatch builds
+  unsigned artifacts only. Configure reviewers for the release environment
+  before enabling the draft option. That option uploads a prerelease draft
+  and compares all three downloads. Inspect any failed draft manually.
+  Replace preview warnings and review signing before a public release.
+  Local YAML and PowerShell parsing passed. Hosted execution is pending.
+- Formatting and strict Clippy passed. 83/85 tests passed. Rerun the two
+  daemon process tests in an interactive desktop session before tagging.
+  VM installation, upgrade and removal, dependency review and the deferred
+  two-hour run remain open.
+
+### Dependency review, 2026-12-24
+
+- Recorded 317 Windows dependency versions and declared licences. Generated
+  notices on PowerShell 5.1 and 7. A separate inventory missing one entry
+  was rejected. Compared the notice text with the portable ZIP and verified
+  the existing MSI and ZIP checksums.
+- Added inventory verification to Windows CI and a lockfile audit to the
+  manual release workflow. Both YAML files parsed locally. Hosted checks
+  and the RustSec audit remain unverified. See [the review procedure](packaging.md#reviewing-dependency-changes).

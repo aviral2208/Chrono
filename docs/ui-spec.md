@@ -6,7 +6,7 @@ App rows open a detail drawer. Keep native chrome and single-writer boundaries.
 ## Navigation and wireframes
 
 A 232 px sidebar collapses to 56 below 1000. Open ring and wordmark above
-Search (Ctrl K), Home, Overview, Apps and Activity. Freshness and Settings sit at
+Quick actions (Ctrl K), Home, Overview, Apps and Activity. Freshness and Settings sit at
 the foot. Theme belongs in Settings and the palette. Center the content at
 a maximum 1248 px. Use scroll when space runs out.
 
@@ -55,7 +55,9 @@ and failure guidance. Keep the chart as the single dominant visual.
 | --- | --- |
 | Ctrl+0 | Home |
 | Ctrl+1 through Ctrl+3 | Overview, Apps, Activity |
-| Ctrl+K | Find views and apps, change period or theme |
+| Ctrl+K | Open Quick actions for navigation, app search, periods, themes and animations |
+| Ctrl+, | Open Settings |
+| Ctrl+Left / Ctrl+Right | Switch Settings tabs |
 | 1 through 5 | Hour, Day, Week, Month, Year |
 | Left / Right, T | Previous / next period, today |
 | /, ? | Focus Apps search, show shortcuts |
@@ -69,7 +71,7 @@ Tab or Ctrl+,. Keep focus visible when virtual rows scroll.
 
 Run the [synthetic preview](../README.md#chrono-desktop-preview) with `--demo --db <fixture>`. A fixed
 clock and an offline label keep the historical fixture separate from live
-tracking. Ctrl+K opens quick appearance choices. Press / to search Apps by name or executable path. Enter opens the first
+tracking. Ctrl+K opens Quick actions. Press / to search Apps by name or executable path. Enter opens the first
 match and Esc closes the drawer. Sort by a column, then activate it again
 to reverse the order. Missing values sort last. The list virtualizes rows
 and requests icons on demand. Activity uses a rolling local calendar with separate styles for absent days

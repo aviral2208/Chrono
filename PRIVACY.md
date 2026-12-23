@@ -1,0 +1,18 @@
+# Privacy in Chrono
+
+Tracking records app names, executable paths, icons, activity and resource
+measurements in a local SQLite database. Paths can include your Windows
+username. Chrono can continue tracking with the dashboard closed. Use the
+tray to pause or stop it. Starting with Windows is optional.
+
+**Settings > Data & privacy** shows the active database location. The normal
+profile uses local application data. The portable launcher uses the extracted
+folder's Data directory. Anyone you give that used folder to may see your
+history. Share the original ZIP or use the synthetic demo for presentations.
+
+Stop tracking and choose **Clear history** before uninstalling if you want to
+remove recorded history. Preferences, logs and any copies you made remain.
+Uninstalling retains user data. Clearing history does not securely erase storage.
+
+Keep databases, logs, exports and performance traces out of bug reports.
+Reproduce issues with demo data and review screenshots for identifying details.

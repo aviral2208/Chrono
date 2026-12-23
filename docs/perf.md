@@ -1,5 +1,35 @@
 # Tracker performance baseline
 
+## R5 Windows measurements
+
+The release roadmap supersedes the historical 1% goal and preview-era
+restriction on sustained measurements. Use mean machine CPU below 0.5%
+for idle daemon and below 0.75% for combined background, with mean
+resident sets below 40 and 70 MiB respectively. Report p95 and peak too.
+Summing processes counts shared pages twice. Count the shared GUI once.
+
+| Stage | Workload | Duration |
+|---|---|---|
+| Pilot | Fresh tray daemon, then each UI mode separately | 1 min, repeat three times before comparisons |
+| Screen | Daemon alone and after dashboard exit, inactive dashboard, navigation, minimized, wallpaper visible/covered, topmost, daemon with widget, all three | 30 min each |
+| Confirm | Daemon, dashboard, widget, combined background and all three | 2 h then 8 h each |
+| Growth | Daemon and daemon with widget separately | 72 h each with 24 h checkpoint |
+
+Separate awake active and idle, AC and battery. Coordinate locked sessions
+and UI actions with the operator. Repeat UI checks on a 400-day seeded copy.
+Keep builds and synthetic loads outside measurements. Compare like modes
+before changing refresh, enumeration, caching or rendering.
+
+The earlier sampler buffers one PID until exit. A6 startup excludes launch,
+and static GUI samples omit live polling. Current live.rs checks visibility
+every second, requesting visible work at 5 s and widget-only work at 30 s.
+Skipping a database poll does not prove zero timer or rendering work.
+Separate instrumentation is needed for populated frames, navigation,
+rendering, animation, cache hits, refresh counts and transaction frequency.
+File length cannot count SQLite commits. AC status cannot measure energy.
+
+## Historical evidence
+
 Measured 2026-12-18 on `bbcc1be` (A2 base `591f8db`). Windows build 26300, Intel Core Ultra 7 255H, 16 logical processors, rustc 1.100.1 x86_64-pc-windows-msvc, release builds, PowerShell 7.7.0. Host load and power plan were uncontrolled.
 
 **The tracker CPU and memory budgets are still unverified.** The automated measurements use accelerated synthetic inputs. The manual protocol below measures the actual Windows tracker.
@@ -375,3 +405,96 @@ responded to all checks and closed normally.
 These short, static samples exclude startup and interaction. The counter can
 miss small amounts of work. Working set includes shared pages. Repeat with a
 live refresh source before drawing battery or long-term memory conclusions.
+
+### R5 pilot evidence, 2026-12-23
+
+Base a051817 plus local R5 changes, locked release, Windows 26300, 16
+logical processors. The eleven-scenario synthetic baseline passed. Normal
+mean was 36.113 microseconds, idle had zero heavy calls, and 86,400
+accelerated ticks took 3.214 s in the counting pass. The separate SQLite
+pass wrote 1,440 batches with 96 rollups and grew by 2,375,680 bytes.
+These do not measure sustained process cost.
+
+The [R5 runner](../scripts/perf/README.md#r5-release-runs)
+completed a 10 s smoke and a separate 60.01 s wallpaper widget pilot
+on AC with seven synthetic days and default software renderer. The latter
+reported idle at both ends of each interval, 0.0407% machine CPU, mean
+24.44 MiB, p95 and peak 24.46 MiB, private delta -0.14 MiB, handle delta
+-3 and peak 11 threads. Uncontrolled load, restricted desktop, placement
+and lock state unconfirmed. No budget verdict or optimization decision.
+A synthetic paired CSV confirmed simultaneous sums and gap exclusion.
+
+Both tray and no-tray daemon attempts failed during the initial Windows
+session query (0x80070005). Repeat on an interactive desktop with WTS
+access. Keep fail-closed behavior. Combined live sampling remains unverified.
+
+### R5.3 and R5.4 large-history comparison, 2026-12-23
+
+The earlier 1,800 s wallpaper trial ended after 325.70 s without a
+completion marker. Exclude it from sustained evidence. A repeat isolated
+daemon launch returned 0x80070005 at the initial session query.
+
+On the same host, use the A5 400-day seed command with a fresh file,
+then build the locked release analytics example before and after changing
+Reader::snapshot. Alternate new then old on the identical fixture for
+three rounds. Each invocation takes 21 samples per operation. Normal OS
+caches, uncontrolled load. Values below are medians of run medians in ms.
+The earlier A5 fixture numbers are historical and differ from this seed.
+
+| Operation | Original | New | Reduction |
+|---|---:|---:|---:|
+| Two-year snapshot and summary | 80.308 | 53.060 | 33.9% |
+| Day read and series | 0.742 | 0.530 | 28.6% |
+| Week read and series | 3.834 | 2.887 | 24.7% |
+| Month read and series | 9.903 | 7.601 | 23.2% |
+| Year read and series | 38.592 | 24.084 | 37.6% |
+
+Two-year medians ranged from 66.55 to 98.79 ms before and 48.98 to
+53.69 ms after. Summary alone took under 0.2 ms in the initial pilot.
+Storage now sorts the owned rows in place by timestamp and normalized
+AppId after releasing the SQLite cursor. This avoids sorting repeated
+path strings in SQLite. The writer already stores the normalized key.
+Range selection and resolution precedence are unchanged. Each run returned
+50,959 observations and 8,469,900 focused seconds matching day rollups.
+The updated harness also checked strict ordering and uniqueness on a
+separate pass. These timings cover reads and analytics, excluding UI
+presentation, startup and tracker activity.
+
+The rebuilt wallpaper widget completed 60.004 s on a fresh 400-day
+live-clock fixture without the daemon. Twelve idle-proxy samples on AC
+averaged 0.0195% machine CPU and 25.55 MiB resident, with p95 and peak
+25.84 MiB, private delta -0.11 MiB, handle delta -5 and peak 11 threads.
+The closed database stayed at 30,892,032 bytes. Placement and actual
+session lock state were unverified. Different fixture sizes prevent a
+direct comparison with the seven-day widget pilot.
+
+### R5 interactive daemon pilot, 2026-12-23
+
+Windows PowerShell 5.1, Windows build 26300, 16 logical processors, AC,
+default tracking, no GUI, fresh database. Recomputed all 12 active samples
+from the saved CSV. In 60.01 s the daemon averaged 0.0277% machine CPU
+and 19.55 MiB resident. Both p95 and sampled peak were 19.61 MiB.
+Private memory changed by -0.48 MiB, handles by -6, peak threads six.
+The completion marker confirmed successful shutdown after the 30 s
+margin with 81,920 bytes in the closed database. This verifies the
+interactive launch path only. No idle intervals or combined samples.
+
+### R5.5 daemon and wallpaper widget, 2026-12-23
+
+Interactive Windows 26300, 16 logical processors, AC, default backend,
+fresh database, default tracking. Run with `-View Wallpaper -Seconds 1800`.
+All 360 intervals paired across two stable PIDs over 1,800.01 s. All were
+active by the input proxy. No excluded intervals. Shutdown confirmed with
+110,592 bytes in the closed database.
+
+| Process | Machine CPU | Mean MiB | p95 MiB | Peak MiB | Private delta MiB | Handle delta |
+|---|---:|---:|---:|---:|---:|---:|
+| Daemon | 0.0271% | 20.03 | 20.23 | 20.73 | +0.27 | -6 |
+| Widget process | 0.0401% | 26.62 | 27.16 | 27.17 | +0.33 | -11 |
+| Simultaneous sum | 0.0672% | 46.66 | 47.34 | 47.78 | +0.60 | -17 |
+
+The combined means meet both targets in this scenario. Using whole
+intervals within elapsed seconds 0-601, 600-1201 and 1200-1801 gives
+45.85, 46.86 and 47.24 MiB mean combined working set. Check whether this
+increase levels off over 2 h and 8 h. No idle, lock, battery or long-term
+growth conclusion. Window coverage was not recorded.

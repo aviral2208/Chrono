@@ -29,6 +29,8 @@ export component Btn inherits Rectangle {
     in property <brush> tone: T.secondary;
     out property <bool> over: hit.has-hover || key.has-focus;
     callback clicked;
+    forward-focus: key;
+    out property <bool> focused: key.has-focus;
     accessible-role: button;
     accessible-label: label;
     height: 4 * T.u; min-width: 4 * T.u;
@@ -43,7 +45,7 @@ export component Btn inherits Rectangle {
         opacity:root.over && !root.disabled && !hit.pressed ? (root.active ? 0.4 : 1) : 0;
         animate opacity {duration:T.ease;easing:ease-out;}
     }
-    border-color: key.has-focus ? T.accent : outline ? T.border : transparent;
+    border-color: outline ? T.border : transparent;
     border-width: T.hair;
     border-radius: T.small;
     HorizontalLayout {
@@ -76,6 +78,12 @@ export component Btn inherits Rectangle {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
+    // Draw above the hover and active fills so they cannot cover the ring.
+    if key.has-focus: Rectangle {
+        border-radius: T.small;
+        border-color: T.accent;
+        border-width: 2 * T.hair;
+    }
 }
 export component Sidebar inherits Rectangle {
     in property <string> status;
@@ -95,17 +103,17 @@ export component Sidebar inherits Rectangle {
             if !root.rail: Title { text: "Chrono"; font-size: T.heading; horizontal-stretch: 1; }
         }
         Rectangle { height: T.u; }
-        Btn { left: true; outline: true; icon: "M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10M15 15L22 22";
-            label: root.rail ? "" : "Search…"; tone: T.muted;
+        Btn { left: true; outline: true; icon: "M4 6H20M4 12H20M4 18H16";
+            accessible-label:"Quick actions"; label: root.rail ? "" : "Quick actions"; tone: T.muted;
             if !root.rail: Label { text: "Ctrl K"; horizontal-alignment: right; width: parent.width - T.u; color: T.muted; font-size: T.caption; }
             clicked => {root.menu();}
         }
         Rectangle { height: T.u; }
-        Btn {label:root.rail ? "" : "Home";left:true; active:root.view==3; height:4.5 * T.u;
+        Btn {accessible-label:"Home";label:root.rail ? "" : "Home";left:true; active:root.view==3; height:4.5 * T.u;
             icon:"M3 10L12 3L21 10V21H15V14H9V21H3Z";clicked=>{root.navigate(3);}
         }
         for nav[i] in ["Overview","Apps","Activity"]: Btn {
-            label: root.rail ? "" : nav; left: true; active: i==root.view;
+            accessible-label:nav; label: root.rail ? "" : nav; left: true; active: i==root.view;
             height: 4.5 * T.u;
             icon: ["M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z","M3 4H21V20H3Z M3 9H21 M9 9V20","M1 12H6L10 3L15 21L18 12H23"][i];
             clicked => { root.navigate(i); }
@@ -119,6 +127,6 @@ export component Sidebar inherits Rectangle {
                 if root.freshness!="": Label {text:root.freshness;overflow:elide;color:T.muted;font-size:T.caption;}
             }
         }
-        Btn { left: true; label: root.rail ? "" : "Settings";active:root.view==4; icon: "M2 7H8 M12 7H22 M2 17H13 M17 17H22 M8 4H12V10H8Z M13 14H17V20H13Z"; clicked=>{root.navigate(4);} }
+        Btn { accessible-label:"Settings"; left: true; label: root.rail ? "" : "Settings";active:root.view==4; icon: "M2 7H8 M12 7H22 M2 17H13 M17 17H22 M8 4H12V10H8Z M13 14H17V20H13Z"; clicked=>{root.navigate(4);} }
     }
 }

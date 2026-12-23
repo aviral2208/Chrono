@@ -2,7 +2,7 @@ import {Theme as T} from "theme.slint";
 import {Label,Title,Panel,Btn} from "shell.slint";
 import {Summary} from "modules.slint";
 import {Preferences,WidgetCard} from "widget.slint";
-import {ScrollView} from "std-widgets.slint";
+import {ScrollView, AboutSlint, Palette} from "std-widgets.slint";
 
 component Coordinate inherits Panel {
     in property <string> axis;
@@ -31,7 +31,8 @@ export component Settings inherits ScrollView {
     callback open-folder();
     callback clear-history();
     in property <int> retention;
-    private property <int> tab;
+    in-out property <int> tab;
+    changed tab => {self.content-y=0px;confirm=false;sync-display(false);}
     private property <bool> confirm;
     private property <int> minutes:idle-minutes;
     private property <int> days:retention;
@@ -64,7 +65,7 @@ export component Settings inherits ScrollView {
         Title {x:0px;y:0px;height:11 * T.u;text:"Settings";font-size:3 * T.u;}
         HorizontalLayout {y:10 * T.u;height:5 * T.u;spacing:T.u;alignment:start;
             for name[i] in ["Application","Tracker","Widget","Data & privacy","About"]: Btn {
-                label:name;active:root.tab==i;clicked=>{root.tab=i;root.content-y=0px;root.confirm=false;root.sync-display(false);}
+                label:name;active:root.tab==i;clicked=>{root.tab=i;}
             }
         }
         if root.tab==0: Panel {y:18 * T.u;height:35 * T.u;
@@ -93,7 +94,7 @@ export component Settings inherits ScrollView {
         if root.tab==1: Panel {y:18 * T.u;height:28 * T.u;
             VerticalLayout {padding:2 * T.u;spacing:T.u;
                 HorizontalLayout {spacing:2 * T.u;
-                    Title {text:"Tray daemon";}
+                    Title {text:"Tracking status";}
                     Label {text:root.demo ? "Read-only demo" : root.managing ? "Working…" : root.tracker-error!="" ? root.tracker-error : root.status;overflow:elide;color:root.connected ? T.teal : T.muted;horizontal-stretch:1;}
                 }
                 HorizontalLayout {spacing:T.u;
@@ -114,7 +115,7 @@ export component Settings inherits ScrollView {
                         clicked=>{root.manage("startup");}}
                 }
                 HorizontalLayout {spacing:T.u;
-                    Label {text:root.connected ? (root.can-register ? "Restart keeps pause and background settings." : "Review sign-in options in the tray.") : "Starting also enables tracking on app launch.";horizontal-stretch:1;overflow:elide;color:T.muted;}
+                    Label {text:root.demo ? "Tracking controls are unavailable in the demo." : root.connected ? (root.can-register ? "Restart keeps pause and background settings." : "Review sign-in options in the tray.") : "Starting also enables tracking on app launch.";horizontal-stretch:1;overflow:elide;color:T.muted;}
                     Btn {label:"Quit Chrono";outline:true;disabled:root.managing;clicked=>{root.manage("quit");}}
                 }
             }
@@ -142,23 +143,32 @@ export component Settings inherits ScrollView {
             VerticalLayout {padding:3 * T.u;spacing:T.u;
                 HorizontalLayout {Title {text:"Local history";horizontal-stretch:1;} Label {text:root.data-size;color:T.muted;}}
                 if root.zone-warning: Label {text:"Time zone changed or unavailable. Older totals may be misaligned. Rollups and pruning wait for the original zone.";wrap:word-wrap;color:T.accent;}
-                Label {text:root.data-path;wrap:word-wrap;}
+                Label {text:root.demo ? "Synthetic demo database" : root.data-path;wrap:word-wrap;}
                 HorizontalLayout {alignment:start;Btn {label:"Open folder";outline:true;clicked=>{root.open-folder();}}}
                 Label {text:"Chrono stores app names, executable paths, icons, usage times and resource measurements locally. Pause tracking to stop recording new activity.";wrap:word-wrap;color:T.muted;}
                 Label {text:root.confirm ? "Permanently delete all usage, app records and icons? This cannot be undone." : root.demo ? "Demo history is read-only." : root.connected ? "Stop the tracker before clearing history." : "Clearing history keeps preferences and logs. It does not securely erase disk space.";wrap:word-wrap;color:root.confirm ? T.accent : T.muted;}
                 HorizontalLayout {alignment:end;spacing:T.u;
                     if root.confirm: Btn {label:"Cancel";clicked=>{root.confirm=false;}}
-                    Btn {label:root.confirm ? "Delete permanently" : "Clear history…";outline:true;disabled:root.demo || root.connected || root.managing;
+                    Btn {label:root.confirm ? "Delete permanently" : "Clear history";outline:true;disabled:root.demo || root.connected || root.managing;
                         clicked=>{if root.confirm {root.clear-history();}root.confirm=!root.confirm;}}
                 }
             }
         }
-        if root.tab==4: Panel {y:18 * T.u;height:32 * T.u;
+        if root.tab==4: Panel {y:18 * T.u;height:44 * T.u;
             VerticalLayout {padding:3 * T.u;spacing:T.u;
-                Title {text:"Chrono   ·   "+root.version;}
+                HorizontalLayout {height:5 * T.u;spacing:2 * T.u;
+                    Image {source:@image-url("../../chrono.svg");width:5 * T.u;}
+                    Title {text:"Chrono   ·   "+root.version;horizontal-stretch:1;}
+                }
                 Label {text:"Screen time and resource usage for Windows";}
-                Label {text:"Built with Rust, Slint and SQLite. Typography by Inter (SIL Open Font License).";wrap:word-wrap;color:T.muted;}
+                Label {text:"Built by Chrono contributors with Rust, Slint and SQLite.";wrap:word-wrap;color:T.muted;}
+                Label {text:"Inter typeface by The Inter Project Authors (SIL Open Font License).";wrap:word-wrap;color:T.muted;}
                 Label {text:"github.com/aviral2208/screentime";color:T.accent;}
+                HorizontalLayout {alignment:start;
+                    Rectangle {width:280px;height:120px;background:Palette.background;border-radius:T.small;
+                        AboutSlint {}
+                    }
+                }
             }
         }
         if root.tab==2: Panel {y:18 * T.u;height:44 * T.u;

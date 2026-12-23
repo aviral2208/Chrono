@@ -1,5 +1,7 @@
 # Rust build artifacts
 target/
+/Chrono-local/
+/dist/
 **/*.rs.bk
 *.pdb
 

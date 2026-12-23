@@ -181,7 +181,15 @@ pub fn schedule(
     });
     let weak = ui.as_weak();
     let timer = Timer::default();
-    let previous = Cell::new(None);
+    let previous = Rc::new(Cell::new(None));
+    let retry_mode = previous.clone();
+    let retry_ui = ui.as_weak();
+    ui.on_retry(move || {
+        if let Some(ui) = retry_ui.upgrade() {
+            retry_mode.set(None);
+            ui.invoke_poll();
+        }
+    });
     let last = Cell::new(Instant::now());
     let poll = move || {
         let Some(ui) = weak.upgrade() else { return };

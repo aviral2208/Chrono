@@ -28,6 +28,7 @@ export component OverviewWindow inherits Window {
     in property <string> today-label;
     in property <string> freshness;
     callback poll();
+    callback retry();
     callback refresh-data();
     public function refresh-calendar(shift:int){
         if day!=364 {day=clamp(day - shift,0,364);}
@@ -121,7 +122,10 @@ export component OverviewWindow inherits Window {
     public function reload(){
         if view==1 {busy=true;list-apps(browser.query,browser.order);}
     }
+    private property <int> settings-tab;
     function go(dest:int){
+        menu=false;
+        if dest!=4 {settings-tab=0;}
         drawer=false; focus.focus();
         if dest==2 {choose(day);}
         view=dest;
@@ -144,7 +148,11 @@ export component OverviewWindow inherits Window {
     changed period => { selected=-1; }
     private property <bool> menu;
     forward-focus: focus;
-    changed menu => { if !menu {focus.focus();} }
+    changed welcome => { if !welcome {focus.focus();} }
+    function open-tracker(){settings-tab=1; go(4);}
+    function find-app(){go(1);browser.find();}
+    function change-period(i:int){if view!=1 && view!=0 {go(0);} menu=false;focus.focus();action(i);}
+    function choose-theme(dark-mode:bool){system-theme=false;T.is-dark=dark-mode;configure();menu=false;focus.focus();}
     private property <bool> all;
     private property <[bool]> enabled-states: [true,true,true,true];
     private property <[brush]> colors: [T.accent,T.teal,T.amber,T.slate];
@@ -153,36 +161,54 @@ export component OverviewWindow inherits Window {
     function notify(msg:string){ toast=msg; timer.restart(); }
     function update-stack(){ action(10 + (all ? (enabled-states[0]?1:0)+(enabled-states[1]?2:0)+(enabled-states[2]?4:0)+(enabled-states[3]?8:0) : 1)); }
     timer := Timer { interval: 2200ms; running: false; triggered=>{root.toast="";self.stop();} }
-    sidebar := Sidebar { freshness:root.demo || root.database-error!="" ? "" : root.freshness;status:root.demo ? "Demo  ·  Offline" : root.database-error!="" ? "Database offline" : root.connected ? root.tracking-status : "Tracker offline"; x:0px; width: (root.rail ? 7 : 29)*T.u; rail: root.rail; menu=>{focus.focus();root.menu=true;} view:root.view; navigate(dest)=>{root.go(dest);} }
+    sidebar := Sidebar { visible:!root.welcome; freshness:root.demo || root.database-error!="" ? "" : root.freshness;status:root.demo ? "Demo  ·  Offline" : root.database-error!="" ? "Database offline" : root.connected ? root.tracking-status : "Tracker offline"; x:0px; width: (root.rail ? 7 : 29)*T.u; rail: root.rail; menu=>{focus.focus();root.menu=true;} view:root.view; navigate(dest)=>{root.go(dest);} }
     Line { x: sidebar.width; }
     focus := FocusScope {
+        visible:!root.welcome;
         x: sidebar.width + T.hair; width: parent.width - self.x;
         key-pressed(e)=>{
             if root.welcome {return reject;}
-            if root.menu && e.text.to-lowercase()=="l" {root.system-theme=false;root.configure();T.is-dark=false;root.menu=false;return accept;}
-            if root.menu && e.text.to-lowercase()=="d" {root.system-theme=false;root.configure();T.is-dark=true;root.menu=false;return accept;}
-            if e.text==Key.Escape && root.info=="" && root.drawer {root.drawer=false;return accept;}
-            if e.text==Key.Escape && browser.editing {focus.focus();return accept;}
-            if e.text==Key.Escape {root.menu=false; root.toast="";root.info="";return accept;}
-            if e.modifiers.control && e.text.to-lowercase()=="k" {root.menu=!root.menu;return accept;}
-            if root.menu || root.info!="" {return reject;}
-            if root.drawer {return reject;}
+            if e.text==Key.Escape {
+                if root.menu {root.menu=false;}
+                else if root.info!="" {root.info="";}
+                else if root.drawer {root.drawer=false;}
+                else {root.toast="";}
+                focus.focus();return accept;
+            }
+            if root.info!="" || root.drawer {return reject;}
+            if e.modifiers.control && e.text.to-lowercase()=="k" {focus.focus();root.menu=!root.menu;return accept;}
+            if root.menu {
+                if e.text.to-lowercase()=="l" {root.choose-theme(false);return accept;}
+                if e.text.to-lowercase()=="d" {root.choose-theme(true);return accept;}
+                if e.text=="/" && root.database-error=="" {root.find-app();return accept;}
+                if !e.modifiers.control && e.text.to-float()>=1 && e.text.to-float()<=5 && root.database-error=="" {
+                    root.change-period(e.text.to-float()-1);return accept;
+                }
+            }
+            if e.text=="?" && !browser.editing && root.view!=4 {focus.focus();root.menu=!root.menu;return accept;}
             if e.modifiers.control && e.text=="1" {root.go(0);return accept;}
             if e.modifiers.control && e.text=="2" {root.go(1);return accept;}
             if e.modifiers.control && e.text=="3" {root.go(2);return accept;}
             if e.modifiers.control && e.text=="0" {root.go(3);return accept;}
             if e.modifiers.control && e.text=="," {root.go(4);return accept;}
-            if root.view==4 {return reject;}
+            if root.menu {return reject;}
+            if root.view==4 {
+                if e.modifiers.control && (e.text==Key.LeftArrow || e.text==Key.RightArrow) {
+                    root.settings-tab=mod(root.settings-tab+(e.text==Key.RightArrow ? 1 : 4),5);return accept;
+                }
+                return reject;
+            }
+            if root.database-error!="" {return reject;}
             if root.view==3 && e.text!="/" {return reject;}
             if root.view==2 {
                 if e.text==Key.LeftArrow {root.choose(root.day - 1);return accept;}
                 if e.text==Key.RightArrow {root.choose(root.day+1);return accept;}
                 if e.text.to-lowercase()=="t" {root.choose(364);return accept;}
-                if e.text=="/" {root.go(1);browser.find();return accept;}
+                if e.text=="/" {root.find-app();return accept;}
                 return reject;
             }
             if browser.editing {return reject;}
-            if e.text=="/" {root.go(1);browser.find();return accept;}
+            if e.text=="/" {root.find-app();return accept;}
             if e.text==Key.LeftArrow {root.action(5);return accept;}
             if e.text==Key.RightArrow && !root.summary.current {root.action(6);return accept;}
             if e.text.to-lowercase()=="t" {root.action(7);return accept;}
@@ -196,6 +222,7 @@ export component OverviewWindow inherits Window {
             choose(index)=>{root.choose(index);}
         }
         if root.view==4: Settings {
+            tab <=> root.settings-tab;
             system-theme <=> root.system-theme;launch-page <=> root.launch-page;close-mode <=> root.close-mode;
             idle-minutes:root.idle-minutes;retention:root.retention;monitor-label:root.monitor-label;
             data-path:root.data-path;zone-warning:root.zone-warning;data-size:root.data-size;version:root.version;
@@ -242,9 +269,9 @@ export component OverviewWindow inherits Window {
                             }
                         }
                     }
-                    Btn {width:4 * T.u;icon:"M15 5L8 12L15 19";clicked=>{root.action(5);}}
+                    Btn {accessible-label:"Previous period";width:4 * T.u;icon:"M15 5L8 12L15 19";clicked=>{root.action(5);}}
                     Label { opacity: 1 - 0.6 * root.entering; text:root.summary.dates; horizontal-alignment:center; width: 18 * T.u; color:T.ink; }
-                    Btn {width:4 * T.u;icon:"M9 5L16 12L9 19";disabled:root.summary.current;clicked=>{root.action(6);}}
+                    Btn {accessible-label:"Next period";width:4 * T.u;icon:"M9 5L16 12L9 19";disabled:root.summary.current;clicked=>{root.action(6);}}
                     Btn {label:"Today";outline:true;disabled:root.summary.current;clicked=>{root.action(7);}}
                 }
                 if root.problem || (!root.loading && root.bars.length==0): Panel {
@@ -353,22 +380,56 @@ export component OverviewWindow inherits Window {
         if root.database-error!="" && root.view!=4: Rectangle {
             background:T.bg;
             TouchArea {}
-            VerticalLayout {alignment:center;spacing:2 * T.u;
-                Title {text:root.database-error;horizontal-alignment:center;}
-                Label {text:root.demo ? "Check the seeded demo file." : "Start the Chrono daemon or check file access. Chrono will retry automatically.";horizontal-alignment:center;}
-                Btn {label:"Settings";clicked=>{root.go(4);}}
+            Panel {width:62 * T.u;height:26 * T.u;
+                VerticalLayout {padding:3 * T.u;spacing:2 * T.u;
+                    Title {text:root.database-error;}
+                    Label {text:root.demo ? "The demo history could not be opened. Check the demo file and its permissions." :
+                        root.connected ? "The tracker is running. Check access to the history file. Chrono will retry automatically." :
+                        "Start tracking in Settings to record activity, or check access to your history file. Chrono will retry automatically.";
+                        wrap:word-wrap;}
+                    HorizontalLayout {spacing:T.u;alignment:end;
+                        Btn {label:root.checking ? "Checking…" : "Retry now";outline:true;disabled:root.checking;clicked=>{root.retry();}}
+                        Btn {label:root.demo ? "Settings" : "Tracker settings";active:true;clicked=>{if root.demo {root.go(4);} else {root.open-tracker();}}}
+                    }
+                }
             }
         }
-        if root.menu || root.menu-opacity>0: Rectangle {
-            opacity: root.menu-opacity;
-            background:T.bg.transparentize(0.4);
-            TouchArea {clicked=>{root.menu=false;}}
-            Panel {width:43 * T.u;height:22 * T.u; y:(9 + root.menu-opacity) * T.u; x:(parent.width - self.width)/2;background:T.raised;
-                VerticalLayout {padding:2 * T.u;spacing:T.u;
-                    Title {text:"Appearance";}
-                    Btn {label:"Light    L";active:!T.is-dark;clicked=>{root.system-theme=false;root.configure();T.is-dark=false;root.menu=false;}}
-                    Btn {label:"Dark    D";active:T.is-dark;clicked=>{root.system-theme=false;root.configure();T.is-dark=true;root.menu=false;}}
-                    Btn {label:T.reduce-motion?"Chrono animations   ·   Off":"Chrono animations   ·   On";active:!T.reduce-motion;clicked=>{T.reduce-motion=!T.reduce-motion;}}
+        if root.menu || root.menu-opacity>0: FocusScope {
+            init => {close-actions.focus();}
+            key-pressed(e) => {
+                if e.text==Key.Tab && e.modifiers.shift && close-actions.focused {
+                    animations.focus();return accept;
+                }
+                if e.text==Key.Tab && !e.modifiers.shift && animations.focused {
+                    close-actions.focus();return accept;
+                }
+                return reject;
+            }
+            Rectangle {background:T.bg.transparentize(0.4);}
+            opacity:root.menu-opacity;
+            TouchArea {clicked=>{root.menu=false;focus.focus();}}
+            Panel {width:62 * T.u;height:51 * T.u;y:(6 + root.menu-opacity) * T.u;background:T.raised;
+                VerticalLayout {padding:3 * T.u;spacing:T.u;
+                    HorizontalLayout {height:4 * T.u;
+                        Title {text:"Quick actions";horizontal-stretch:1;}
+                        close-actions := Btn {label:"Close   Esc";clicked=>{root.menu=false;focus.focus();}}
+                    }
+                    for name[i] in ["Home","Overview","Apps","Activity","Settings"]: Btn {
+                        left:true;label:name;active:root.view==[3,0,1,2,4][i];
+                        Label {text:i==4 ? "Ctrl + ," : "Ctrl + "+i;color:T.muted;horizontal-alignment:right;width:parent.width - 2 * T.u;}
+                        clicked=>{root.go([3,0,1,2,4][i]);}
+                    }
+                    Btn {label:"Find an app   /";outline:true;disabled:root.database-error!="";clicked=>{root.find-app();}}
+                    HorizontalLayout {spacing:T.u;
+                        for name[i] in ["Hour","Day","Week","Month","Year"]: Btn {
+                            label:name+"  "+(i+1);disabled:root.database-error!="";clicked=>{root.change-period(i);}
+                        }
+                    }
+                    HorizontalLayout {spacing:T.u;
+                        Btn {label:"Light   L";active:!T.is-dark;clicked=>{root.choose-theme(false);}}
+                        Btn {label:"Dark   D";active:T.is-dark;clicked=>{root.choose-theme(true);}}
+                        animations := Btn {label:T.reduce-motion?"Animations off":"Animations on";active:!T.reduce-motion;clicked=>{T.reduce-motion=!T.reduce-motion;}}
+                    }
                 }
             }
         }
@@ -386,8 +447,9 @@ export component OverviewWindow inherits Window {
                     Title {text:"Welcome to Chrono";font-size:3 * T.u;horizontal-stretch:1;}
                 }
                 Label {text:"Track app usage on this PC?";font-size:T.heading;color:T.ink;}
-                Label {text:"Chrono saves app names and executable paths, time in each window state, CPU, memory and estimated battery usage locally. You can pause tracking from the tray.";wrap:word-wrap;}
-                Label {text:"Starting enables tracking when Chrono opens. Closing the dashboard keeps tracking active. Windows sign-in is a separate opt-in in Settings.";wrap:word-wrap;color:T.muted;}
+                Label {text:"Chrono stores app names and paths, time in each window state, CPU, memory and estimated battery use on this PC.";wrap:word-wrap;}
+                Label {text:"If you start tracking, Chrono will track while the dashboard is closed and restart tracking when you reopen Chrono. You can pause from the system tray or change your choice in Settings.";wrap:word-wrap;color:T.muted;}
+                Label {text:"Starting with Windows is optional and off by default.";wrap:word-wrap;color:T.muted;}
                 HorizontalLayout {spacing:T.u;height:4 * T.u;
                     Btn {label:"Continue without tracking";outline:true;clicked=>{root.manage("decline");}}
                     Btn {label:"Start tracking";active:true;clicked=>{root.manage("start");}}
