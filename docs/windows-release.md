@@ -72,9 +72,9 @@ interval. Never add speculative seconds to historical totals.
 - [x] Validate focus, tiled overlap, multiple processes, background and cloaking on synthetic inputs.
 - [x] Exercise idle thresholds, pause through unlock and overlapping suspension controls in tests.
 - [x] Verify restart, failed writes, retention, rollback and recovery on isolated inputs.
-- [ ] Verify real elevated windows and switching virtual desktops on Windows.
-- [ ] Confirm lock, unlock, sleep, resume and hibernation on the current release pair.
-- [ ] Verify abrupt process loss and recovery on a disposable Windows profile.
+- [x] Verify real elevated windows and switching virtual desktops on Windows.
+- [x] Confirm lock, unlock, sleep, resume and hibernation on the current release pair.
+- [x] Verify abrupt process loss and recovery with disposable profile directories and database.
 - [x] Check calendar boundaries, [time-zone issues D2/D8](backlog.md) and totals across view models.
 - [x] Compare CPU and memory against Windows measurements and keep energy labelled as estimated.
 
@@ -151,7 +151,8 @@ interval. Never add speculative seconds to historical totals.
   This check used the development laptop. A clean VM is still due in R7.
 - A four-second worker deadline exercised loss of the coordinator and manual
   recovery. Chrono reports the disconnect instead of silently restarting
-  collection. Physical crash and unexpected power loss remain R4 checks.
+  collection. R4 covers abrupt daemon termination. Whole-machine power loss
+  remains unverified and needs a disposable VM or dedicated test machine.
 - Sign-in is disabled in bounded dashboard runs. Existing registration tests
   use a fake store. No real Run-key changes, personal database access or
   startup registration were needed. Sustained widget memory measurements
@@ -204,8 +205,38 @@ interval. Never add speculative seconds to historical totals.
   comparison does not establish the R5 performance budgets. Dashboard and
   detail labels identify energy as estimated.
 - [Earlier M7 and M8](verification-daemon.md) exercised physical lock and
-  ordinary sleep on an older build. Repeat on the release pair with isolated
-  data. Confirm zero sleep credit, no duplicate seconds and preserved manual
-  pause. Test hibernation separately. For elevated and virtual desktop apps,
-  compare foreground changes with recorded minutes and check hidden windows
-  cannot occlude the active desktop.
+  ordinary sleep on an older build. The guided run below repeats these on
+  the R4 release pair.
+
+### R4 · Guided Windows checks on d6eb265
+
+- The standard tracker recorded 39 focused seconds for Task Manager in
+  the first sampled minute. Windows reported an elevated process token.
+  Task Manager stayed uncloaked, so the separate desktop check used Chrono.
+- The user switched to an empty virtual desktop and confirmed that the
+  release dashboard disappeared. Windows reported shell cloaking for
+  19 seconds and foreground focus on both sides of the switch. The 17:01
+  local bucket recorded 20 focused, 15 visible and 25 hidden seconds for
+  Chrono. Hidden seconds can also include coverage by other windows.
+- Abruptly terminated only a bounded release daemon after a minute commit.
+  Restart reacquired the writer lock. Four committed rows matched the
+  pre-termination sample and four new rows were written. Minutes, hours and
+  days each reported 41 focused seconds and 60 CPU and memory samples.
+  Integrity and foreign keys passed and the pending queue emptied. Used
+  redirected profile directories under the current Windows account, not a
+  new Windows account. A forced exit can still lose unflushed seconds.
+- On 23 December 2026, the test tracker reported suspension from 17:03:30
+  to 17:04:00 local during Win+L. It recorded 26 focused seconds in the
+  lock minute and 60 in the following minute.
+- Windows Kernel-Power events 506 and 507 bracketed Modern Standby from
+  17:05:05 to 17:06:35. The two affected minutes contained 1 and 15 focused
+  seconds, consistent with the awake portions. No minute exceeded 60 seconds.
+- Paused at 17:06:55. Windows reported hibernation (events 42 and 107,
+  target and effective state 5). Chrono transitioned from paused to paused
+  and suspended, then back to paused after unlock. Neither 17:07 nor 17:08
+  had usage rows. Explicit resume at 17:09:07 produced 17 focused seconds
+  before shutdown. The dashboard remained responsive and the daemon exited 0.
+- SQLite integrity and foreign keys passed with no pending rollups. Minute,
+  hourly and daily totals each contained 396 focused, 128 visible and 1,488
+  hidden app-seconds, with 680 CPU and 680 memory samples. The live database
+  was isolated from personal history. R4 is closed for this release pair.
