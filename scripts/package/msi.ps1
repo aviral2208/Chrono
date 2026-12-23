@@ -61,13 +61,17 @@ Add-MsiRow Directory Programs LocalAppDataFolder Programs
 Add-MsiRow Directory ChronoFolder Programs Chrono
 Add-MsiRow Directory ProgramMenuFolder TARGETDIR '.'
 New-MsiTable Feature 'Feature CHAR(38) NOT NULL,Feature_Parent CHAR(38),Title CHAR(64),Description CHAR(255),Display SHORT,Level SHORT NOT NULL,Directory_ CHAR(72),Attributes SHORT NOT NULL' Feature
-Add-MsiRow Feature Desktop $null Chrono 'Chrono dashboard and background tracker' 1 1 ChronoFolder 0
+Add-MsiRow Feature Desktop $null Chrono 'Chrono dashboard and background tracker' 1 1 $null 0
 New-MsiTable Component 'Component CHAR(72) NOT NULL,ComponentId CHAR(38),Directory_ CHAR(72) NOT NULL,Attributes SHORT NOT NULL,Condition CHAR(255),KeyPath CHAR(72)' Component
 New-MsiTable FeatureComponents 'Feature_ CHAR(38) NOT NULL,Component_ CHAR(72) NOT NULL' 'Feature_,Component_'
 New-MsiTable Registry 'Registry CHAR(72) NOT NULL,Root SHORT NOT NULL,Key CHAR(255) NOT NULL,Name CHAR(255),Value CHAR(0),Component_ CHAR(72) NOT NULL' Registry
 Add-MsiRow Component Application '{7F32AA4D-298A-4DC2-A42E-78A43B8B86DB}' ChronoFolder 260 $null UserMarker
 Add-MsiRow Registry UserMarker 1 'Software\Chrono' InstallVersion $Version Application
 Add-MsiRow FeatureComponents Desktop Application
+# Null filenames remove only empty folders during uninstall.
+New-MsiTable RemoveFile 'FileKey CHAR(72) NOT NULL,Component_ CHAR(72) NOT NULL,FileName CHAR(255),DirProperty CHAR(72) NOT NULL,InstallMode SHORT NOT NULL' FileKey
+Add-MsiRow RemoveFile EmptyChrono Application $null ChronoFolder 2
+Add-MsiRow RemoveFile EmptyPrograms Application $null Programs 2
 New-MsiTable Shortcut 'Shortcut CHAR(72) NOT NULL,Directory_ CHAR(72) NOT NULL,Name CHAR(128) NOT NULL,Component_ CHAR(72) NOT NULL,Target CHAR(255) NOT NULL,Arguments CHAR(255),Description CHAR(255),Hotkey SHORT,Icon_ CHAR(72),IconIndex SHORT,ShowCmd SHORT,WkDir CHAR(72)' Shortcut
 Add-MsiRow Shortcut Launch ProgramMenuFolder Chrono Application '[#F1]' $null 'Chrono dashboard' $null $null $null 1 ChronoFolder
 New-MsiTable File 'File CHAR(72) NOT NULL,Component_ CHAR(72) NOT NULL,FileName CHAR(255) NOT NULL,FileSize LONG NOT NULL,Version CHAR(72),Language CHAR(20),Attributes SHORT,Sequence SHORT NOT NULL' File
@@ -78,8 +82,12 @@ $n=0
 foreach ($file in $files) {
     $n++
     $ver=$null
-    if ($file.Extension -eq '.exe') { $ver="$Version.0" }
-    Add-MsiRow File "F$n" Application "CHRONO$n$($file.Extension)|$($file.Name)" ([int]$file.Length) $ver $null 512 $n
+    $language=$null
+    if ($file.Extension -eq '.exe') {
+        $ver="$Version.0"
+        $language='1033' # Translation 0x409 in windows_resources.rs
+    }
+    Add-MsiRow File "F$n" Application "CHRONO$n$($file.Extension)|$($file.Name)" ([int]$file.Length) $ver $language 512 $n
     $ddf += '"'+$file.Name+'" F'+$n
 }
 Add-MsiRow Media 1 $n $null '#payload.cab' $null $null
@@ -130,6 +138,19 @@ foreach ($action in $steps.Keys) {
         default { $null }
     }
     Add-MsiRow InstallExecuteSequence $action $condition $steps[$action]
+}
+New-MsiTable _Validation 'Table CHAR(32) NOT NULL,Column CHAR(32) NOT NULL,Nullable CHAR(4) NOT NULL,MinValue LONG,MaxValue LONG,KeyTable CHAR(255),KeyColumn SHORT,Category CHAR(32),Set CHAR(255),Description CHAR(255)' 'Table,Column'
+# Standard MSI constraints for the columns authored above, in table order
+# within each row. Omitted trailing fields and empty fields are SQL NULL.
+foreach ($line in Get-Content -LiteralPath "$PSScriptRoot/validation.psv") {
+    $fields = $line.Split('|')
+    $values = [object[]]::new(10)
+    for ($j=0; $j -lt $fields.Count; $j++) {
+        if (!$fields[$j]) { continue }
+        if ($j -in 3,4,6) { $values[$j] = [int]$fields[$j] }
+        else { $values[$j] = $fields[$j] }
+    }
+    Add-MsiRow _Validation @values
 }
 $db.Commit()
 # Close the COM database before the independent read-only verification.

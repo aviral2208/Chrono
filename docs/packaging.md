@@ -63,6 +63,24 @@ extracts its embedded cabinet and compares each file with staging by SHA-256.
 It separately expands the ZIP and checks payload, file count and launcher.
 These are structural checks. They cannot establish installer behavior.
 
+Run ICE on both trusted builds with the Windows SDK's x86 MsiVal2,
+EvalCom2 and darice.cub. The SDK bin directory may contain the validator
+as MsiVal2-x86_en-us.msi. Use the paths to the configured validator and
+cube. The helper uses a fresh copy under target and prints the report path.
+
+```powershell
+./scripts/package/validate-ice.ps1 -Msi ./old/Chrono-0.1.0-windows-x64.msi -Validator $msival2 -Cube $darice
+./scripts/package/validate-ice.ps1 -Msi ./new/Chrono-0.1.1-windows-x64.msi -Validator $msival2 -Cube $darice
+```
+
+Review warnings even on exit zero. The seven ICE91 warnings are expected
+only while installation is exclusively per-user. Keep validation.psv in
+sync with the authored columns. It records the standard MSI _Validation
+fields through Set, separated by pipes with trailing nulls omitted.
+Constraints follow the Windows SDK Orca MSI schema for shared columns
+and the [RemoveFile table](https://learn.microsoft.com/en-us/windows/win32/msi/removefile-table)
+for uninstall cleanup. Never use a wildcard to remove the shared Programs folder.
+
 Keep each build with its own SHA256SUMS.txt. Before transferring the pair,
 run this read-only check on the build host. It checks numeric ordering,
 shared upgrade identity and distinct product and package codes.

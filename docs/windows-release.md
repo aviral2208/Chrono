@@ -99,7 +99,8 @@ interval. Never add speculative seconds to historical totals.
   and distribution verification.
 - [x] Build [per-user MSI and portable ZIP previews](packaging.md), verify
   package contents and compute SHA-256 checksums.
-- [ ] Validate Windows Installer tables with ICE, then test clean install,
+- [x] Validate the 0.1.0 and 0.1.1 fixture tables with ICE. Repeat for release candidates.
+- [ ] Test clean install,
   sign-in, repair, in-use upgrades, rollback and uninstall on a disposable VM.
 - [ ] Preserve existing history and preferences. Verify startup removal and data retention.
 - [ ] Review dependencies, signing, notices, MIT/Apache texts, Inter and Slint attribution.
@@ -421,8 +422,8 @@ Windows session window. No intermittent failure reproduced with that access.
   0.1.0 to 0.1.1 version change. Only nine workspace versions changed in
   the copy's lockfile. Both MSI/ZIP pairs passed payload and SHA-256 checks.
   The upgrade preflight confirmed distinct product and package codes and
-  a shared upgrade code. No installation performed. ICE tools were not
-  found locally. Complete the [VM worksheet](vm-verification.md) before beta.
+  a shared upgrade code. No installation performed. See the ICE follow-up
+  below. Complete the [VM worksheet](vm-verification.md) before beta.
   The two-hour performance run remains deferred.
 
 **Public repository gates**
@@ -441,3 +442,32 @@ Windows session window. No intermittent failure reproduced with that access.
   Parsed both workflows and validated the checksum step locally. Hosted
   execution, release environment reviewers, tag protection and authenticated
   draft verification remain open. Keep draft dispatch off until approved.
+
+### Windows Installer validation · 2026-12-24
+
+The SDK 10.0.26100.0 x86 MsiVal2 package provided the validator, EvalCom2
+and darice.cub. Used a local registration-free manifest on a copy of the
+validator to load the adjacent COM DLL. Windows Installer service access
+was needed for validation. No Chrono installation or system COM registration.
+
+Both original fixtures had 72 ICE03 missing column rules, two ICE64 missing
+directory cleanup errors and two ICE60 missing executable languages. Added
+standard column constraints, empty-folder removal on uninstall and language
+1033 matching both version resources. Removed the unused configurable
+feature directory. Rebuilt from isolated payloads and reran full validation.
+
+Both corrected MSIs passed twice with zero errors and seven ICE91 warnings
+each. These correspond to the seven per-user files. The package rejects
+ALLUSERS and intentionally targets only the installing user. See
+[Microsoft ICE91](https://learn.microsoft.com/en-us/windows/win32/msi/ice91).
+No rules suppressed. Verified both embedded cabinets, portable ZIPs and
+upgrade identity. Use only the corrected local fixtures with these MSI hashes.
+
+| Version | SHA-256 |
+|---|---|
+| 0.1.0 | `140e45d0c537db4790959f94ce3ad285b226a133d8f5cb14e1c703ff300094f1` |
+| 0.1.1 | `01306ede0d1cb35b3956f3026bfb445b5197588011f08983125a952da1e33918` |
+
+Live checks remain pending. No disposable Windows guest or install media
+located on the Windows Home host. Check that unrelated files in the shared
+Programs folder survive removal, in addition to the VM worksheet scenarios.
