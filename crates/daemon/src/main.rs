@@ -9,7 +9,7 @@ mod tray;
 #[cfg(windows)]
 mod runtime {
     use anyhow::{Context, Result};
-    use chrono::{Local, Utc};
+    use chrono::Utc;
     use clap::Parser;
     use screentime_collector::{
         runner::Control, sink::StorageSink, Collector, CollectorConfig, SystemClock,
@@ -56,7 +56,7 @@ mod runtime {
     ) -> Result<()> {
         let mut db = Storage::open(&o.db)?;
         let now = Utc::now();
-        db.prune_old_minutes(&Local, now, o.retention_days)?;
+        db.prune_local(now, o.retention_days)?;
         let sink = StorageSink::new(db)
             .after_startup(o.retention_days, now)
             .with_status(health)

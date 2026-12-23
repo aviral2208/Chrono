@@ -32,7 +32,7 @@ impl Window {
             let next = match self.period {
                 Period::Hour if coarse => end,
                 Period::Hour => cursor + TimeDelta::minutes(1),
-                Period::Day => cursor + TimeDelta::hours(1),
+                Period::Day => Period::Hour.bounds_in_tz(tz, cursor, self.week)?.1,
                 Period::Week | Period::Month => Period::Day.bounds_in_tz(tz, cursor, self.week)?.1,
                 Period::Year => Period::Month.bounds_in_tz(tz, cursor, self.week)?.1,
             }

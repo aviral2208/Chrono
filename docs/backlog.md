@@ -2,10 +2,15 @@
 
 See [the audit](audit-phase1.md) for evidence and scope.
 
-- D2 — Persist the rollup zone and warn on changes. Rebuilding after a zone
-  change remains deferred. A5 reads assume the original writer zone.
-- D8 — Non-hour DST shifts can overlap hour boundaries. Cover fractional
-  transitions before claiming support for those zones.
+- D2 — R4 records the first known local writer zone, warns on changes and
+  defers local rollups and pruning while away. Legacy records have no zone
+  provenance. Rebuilding in a different zone and detecting changed rules
+  under an unchanged zone identifier remain deferred.
+- D8 — R4 splits short hours at offset changes and persists their spans.
+  Lord Howe's 30-minute transitions reconcile before and after pruning.
+  Existing pre-v5 aggregates retain their original assumed durations.
+  Historical sub-minute transitions and skipped dates are outside the
+  minute-based contract.
 - I1 — Fit live rows to available terminal height and handle resize.
 - A6 automated coverage for D4, D5, C2 and icon freshness is recorded in
   [the audit](audit-phase1.md). Investigate sustained growth in nonzero

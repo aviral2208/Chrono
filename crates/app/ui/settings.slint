@@ -23,6 +23,7 @@ export component Settings inherits ScrollView {
     in property <int> idle-minutes:5;
     in property <string> monitor-label;
     in property <string> data-path;
+    in property <bool> zone-warning;
     in property <string> data-size;
     in property <string> version;
     callback sync-display(bool);
@@ -140,6 +141,7 @@ export component Settings inherits ScrollView {
         if root.tab==3: Panel {y:18 * T.u;height:46 * T.u;
             VerticalLayout {padding:3 * T.u;spacing:T.u;
                 HorizontalLayout {Title {text:"Local history";horizontal-stretch:1;} Label {text:root.data-size;color:T.muted;}}
+                if root.zone-warning: Label {text:"Time zone changed or unavailable. Older totals may be misaligned. Rollups and pruning wait for the original zone.";wrap:word-wrap;color:T.accent;}
                 Label {text:root.data-path;wrap:word-wrap;}
                 HorizontalLayout {alignment:start;Btn {label:"Open folder";outline:true;clicked=>{root.open-folder();}}}
                 Label {text:"Chrono stores app names, executable paths, icons, usage times and resource measurements locally. Pause tracking to stop recording new activity.";wrap:word-wrap;color:T.muted;}

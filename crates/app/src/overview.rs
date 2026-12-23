@@ -114,7 +114,7 @@ pub(crate) fn load(db: &Reader, q: Request, snapshot: &mut Snapshot) -> anyhow::
     let s = &mut out.summary;
     s.current = ranges.current.contains(&q.today.timestamp());
     s.dates = match q.period {
-        0 => start.format("%d %b · %H:00").to_string(),
+        0 => start.format("%d %b · %H:%M").to_string(),
         1 => start.format("%d %b %Y").to_string(),
         2 => format!("{} – {}", start.format("%d %b"), end.format("%d %b %y")),
         3 => start.format("%B %Y").to_string(),

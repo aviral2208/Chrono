@@ -206,9 +206,9 @@ and can be rerun to retry unavailable executables. It uses drive-letter EXE
 paths shorter than 260 UTF-16 units. Synthetic paths normally have no icon.
 Icons are optional 32×32 straight-alpha RGBA. The daemon checks modification times on fixed drives. The CLI only fills missing icons.
 
-Writable opens upgrade the schema to v4. Back up a closed database before
+Writable opens upgrade the schema to v5. Back up a closed database before
 upgrading. Use matching writers for each schema. Reader and CLI report use
-read-only snapshots with v2–v4 and never migrate. Open older files with the
+read-only snapshots with v2–v5 and never migrate. Open older files with the
 current tracker first. The writer refreshes dirty hours and days atomically
 and checks retention on local date changes, including after suspension.
 
@@ -223,8 +223,14 @@ states. Only focused seconds represent overall screen time. See the
 The reader selects minutes where available and historical hours after pruning.
 Ranges must include whole stored buckets. A pruned hour stays a single point.
 Empty series have no points. Sparse populated series preserve gaps. A day may
-contain 23 or 25 hourly points. Percent changes are unavailable for zero bases.
-See the [backlog](docs/backlog.md) for known time-zone and retention limits.
+contain 23 or 25 hourly points. Fractional clock changes can produce a short
+point. V5 stores the actual duration of each new rollup. Percent changes are unavailable for zero bases.
+The local tracker records its first known time zone after upgrade. If the
+zone changes or cannot be resolved, it continues to store raw minutes and
+defers rollups and pruning. History may grow beyond the configured retention
+window. Check Data & privacy for a warning. Returning to the recorded zone
+allows maintenance to resume. There is no automatic conversion of older
+aggregates. See the [backlog](docs/backlog.md) for remaining limits.
 
 ## Known Limitations
 
@@ -232,7 +238,9 @@ See the [backlog](docs/backlog.md) for known time-zone and retention limits.
    `system_discharge_rate_mw * (interval_hours) * (app_cpu / total_cpu)`.
    This omits display brightness, GPU, disk, and Wi-Fi radio draw and must be treated as an estimate only.
 2. **GPU Utilization (`None`)**: `StubGpuProbe` returns `None` in Phase 1. Phase 2 plans to add Windows PDH `"GPU Engine"` counters per PID and optional NVML integration.
-3. **Simple Rect Occlusion**: A window is classified as `Hidden` by occlusion only if its bounding rect is completely contained within a **single** higher z-order visible window's rect. Two side-by-side windows jointly covering a third window will leave the covered window classified as `Visible`.
+3. **Rectangular occlusion**. Several higher windows can jointly cover an app.
+   Chrono treats window bounds as opaque rectangles. Transparent and irregular
+   windows can still be misclassified.
 4. **UWP / `ApplicationFrameHost.exe`** — The probe ranks visible child processes by the largest area a child rectangle shares with the frame, breaking ties by lower PID. It skips failed process lookups and uses the host when no candidate resolves. This heuristic can favor a large helper window. Suspended or minimized frames may have no usable child.
 5. **Multi-Process Memory Summing**: Summing resident working-set memory across all PIDs of multi-process apps (like Chrome/Edge) can overcount shared pages/DLLs mapped into multiple child processes.
 6. **Elevated Processes**: Processes running with higher privileges (e.g., `SYSTEM` or elevated Admin tools when `screentime-cli` is non-elevated) may deny `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` and are gracefully skipped and logged rather than panicking.

@@ -16,6 +16,9 @@ pub fn run_report(
     week_start: WeekStart,
 ) -> Result<()> {
     let storage = Reader::open(db_path)?;
+    if storage.zone_warning()? {
+        eprintln!("Warning: local time zone differs or is unavailable. Older totals may be misaligned. Rollups and pruning are deferred.");
+    }
     let now_utc = Utc::now();
     let (start_utc, end_utc) = period.bounds_in_tz(&Local, now_utc, week_start)?;
     let rows = storage.query_range(

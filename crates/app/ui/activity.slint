@@ -6,6 +6,7 @@ export struct Lane {app:string,time:string,paths:[string],tips:[string]}
 export component Activity inherits Rectangle {
     in property <[DateCell]> cells;
     in property <[Lane]> lanes;
+    in property <[int]> slots-by-minute;
     in property <[string]> hours;
     in property <int> minutes;
     in property <string> title;
@@ -115,7 +116,7 @@ export component Activity inherits Rectangle {
                             Rectangle {
                                 horizontal-stretch:1;
                                 for hour[i] in root.hours: Label {
-                                    visible:mod(i,4)==0;x:parent.width*i/root.hours.length;
+                                    visible:mod(i,4)==0;x:parent.width*i*60/max(1,root.minutes);
                                     width:5 * T.u;text:hour;color:T.muted;font-size:T.caption;
                                 }
                             }
@@ -138,7 +139,7 @@ export component Activity inherits Rectangle {
                                             }
                                         }
                                         hit := TouchArea {
-                                            private property <int> column:clamp(floor(self.mouse-x/self.width*lane.tips.length),0,lane.tips.length - 1);
+                                            private property <int> column:root.slots-by-minute[clamp(floor(self.mouse-x/self.width*root.minutes),0,root.minutes - 1)];
                                             changed column => { if self.has-hover {root.slot=self.column;} }
                                             changed has-hover=>{
                                                 if self.has-hover {root.hovered-lane=row-index;root.slot=self.column;}

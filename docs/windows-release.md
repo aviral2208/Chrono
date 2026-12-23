@@ -69,10 +69,14 @@ interval. Never add speculative seconds to historical totals.
 
 ## R4 · Accuracy · v0.6
 
-- [ ] Validate focus, overlap, multiple processes, background, idle, elevation and virtual desktops.
-- [ ] Verify lock, resume, hibernation, restart, failed writes, retention and recovery.
-- [ ] Check calendar boundaries, [time-zone issues D2/D8](backlog.md) and totals across views.
-- [ ] Compare resources against Windows measurements and keep energy labelled as estimated.
+- [x] Validate focus, tiled overlap, multiple processes, background and cloaking on synthetic inputs.
+- [x] Exercise idle thresholds, pause through unlock and overlapping suspension controls in tests.
+- [x] Verify restart, failed writes, retention, rollback and recovery on isolated inputs.
+- [ ] Verify real elevated windows and switching virtual desktops on Windows.
+- [ ] Confirm lock, unlock, sleep, resume and hibernation on the current release pair.
+- [ ] Verify abrupt process loss and recovery on a disposable Windows profile.
+- [x] Check calendar boundaries, [time-zone issues D2/D8](backlog.md) and totals across view models.
+- [x] Compare CPU and memory against Windows measurements and keep energy labelled as estimated.
 
 ## R5 · Performance · v0.7
 
@@ -171,3 +175,37 @@ interval. Never add speculative seconds to historical totals.
   passed. Apps, minutes, hours, days and pending rollups were empty.
   Preferences survived. The file remained allocated as expected.
 - Formatting, strict workspace Clippy and all 85 workspace tests passed.
+
+### R4 · Accuracy verification
+
+- Locked release builds of the dashboard, CLI and daemon passed, along with
+  formatting, strict Clippy and all 85 workspace tests. Coverage included
+  idle gating, clock rewind, overlapping suspension reasons, pause through
+  unlock, retry after write failure, rollback and delayed daily maintenance.
+
+- Run `cargo run --locked --release -p screentime-perf --example accuracy`.
+  The synthetic fixture checks two front PIDs, a fully covered window, a
+  one-pixel gap, cloaking and background toggling. The classifier now checks
+  joint coverage, still assuming opaque rectangular windows.
+- Six local days reconciled across fresh SQL, summaries, rankings, series,
+  heatmap and timeline inputs after restart, rollup and pruning. Lord Howe
+  had 1,470 and 1,410 minutes, New York had 1,380 and 1,500, and Kolkata
+  had 1,440 on leap day and year end. These are data checks, not GUI replay.
+- A disposable v4 copy produced the same annual CLI report after migration
+  to v5 and pruning. Three paused, trayless two-second daemon runs verified
+  startup maintenance. An injected mismatched zone produced a CLI warning
+  and preserved the pending minute. Resetting the test marker let the next
+  launch roll up all 12 seconds. SQLite integrity checks passed. No system
+  time zone or personal database was changed. See the backlog for legacy limits.
+- A synthetic process alternated half a second busy and half a second asleep.
+  After warmup the probe averaged 3.074% CPU over seven samples. Windows
+  TotalProcessorTime advanced 3.5 seconds in 7.11 seconds on 16 logical CPUs
+  (3.077%). Both median working sets were 34,693,120 bytes. This short
+  comparison does not establish the R5 performance budgets. Dashboard and
+  detail labels identify energy as estimated.
+- [Earlier M7 and M8](verification-daemon.md) exercised physical lock and
+  ordinary sleep on an older build. Repeat on the release pair with isolated
+  data. Confirm zero sleep credit, no duplicate seconds and preserved manual
+  pause. Test hibernation separately. For elevated and virtual desktop apps,
+  compare foreground changes with recorded minutes and check hidden windows
+  cannot occlude the active desktop.

@@ -50,7 +50,9 @@ impl StorageSink {
         self
     }
     fn finalize_rollups(&mut self) -> Result<(), screentime_storage::StorageError> {
-        self.storage.refresh_dirty(&Local)?;
+        if self.storage.local_rollups_allowed()? {
+            self.storage.refresh_dirty(&Local)?;
+        }
         Ok(())
     }
 }
@@ -66,7 +68,7 @@ impl BucketSink for StorageSink {
         if self.last_day.is_some_and(|d| day <= d) || self.retry_after.is_some_and(|t| now < t) {
             return;
         }
-        match self.storage.prune_old_minutes(&Local, now, self.retention) {
+        match self.storage.prune_local(now, self.retention) {
             Ok(_) => {
                 self.last_day = Some(day);
                 self.retry_after = None;

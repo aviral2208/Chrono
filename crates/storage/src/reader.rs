@@ -1,16 +1,16 @@
-pub(crate) const FRESH: &str = "SELECT app_id, minute_ts AS ts, 60 AS width,
+const FRESH: &str = "SELECT app_id, minute_ts AS ts, 60 AS width,
                        focused_s, visible_s, hidden_s, background_s, cpu_sum, cpu_n,
                        gpu_sum, gpu_n, mem_sum, mem_n, energy_est_mwh
                 FROM usage_minute WHERE minute_ts >= ?1 AND minute_ts < ?2
                 UNION ALL
-                SELECT app_id, hour_ts, 3600,
+                SELECT app_id, hour_ts, h.span_s,
                        focused_s, visible_s, hidden_s, background_s, cpu_sum, cpu_n,
                        gpu_sum, gpu_n, mem_sum, mem_n, energy_est_mwh
                 FROM usage_hour h
-                WHERE hour_ts > ?1 - 3600 AND hour_ts < ?2 AND NOT EXISTS (
+                WHERE hour_ts > ?1 - 3600 AND hour_ts < ?2 AND h.hour_ts + h.span_s > ?1 AND NOT EXISTS (
                     SELECT 1 FROM usage_minute m
                     WHERE m.app_id = h.app_id AND m.minute_ts >= h.hour_ts
-                          AND m.minute_ts < h.hour_ts + 3600
+                          AND m.minute_ts < h.hour_ts + h.span_s
                 )";
 use crate::{queries, AppUsageSummary, QueryGranularity, StorageError};
 use rusqlite::{Connection, OpenFlags};
@@ -26,7 +26,32 @@ use std::path::Path;
 pub struct Reader {
     conn: Connection,
 }
+pub(crate) fn fresh_sql(conn: &Connection) -> Result<std::borrow::Cow<'static, str>, StorageError> {
+    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    Ok(if version < 5 {
+        FRESH.replace("h.span_s", "3600").into()
+    } else {
+        FRESH.into()
+    })
+}
 impl Reader {
+    /// A local writer pins its first known zone. Legacy files have no marker.
+    pub fn zone_warning(&self) -> Result<bool, StorageError> {
+        if self
+            .conn
+            .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))?
+            < 5
+        {
+            return Ok(false);
+        }
+        let origin: Option<String> =
+            self.conn
+                .query_row("SELECT MAX(zone) FROM rollup_origin", [], |r| r.get(0))?;
+        Ok(match iana_time_zone::get_timezone() {
+            Ok(zone) => origin.is_some_and(|old| old != zone),
+            Err(_) => true,
+        })
+    }
     /// Connection-local change counter. Compare only on this reader, never across opens.
     pub fn data_version(&self) -> Result<i64, StorageError> {
         Ok(self
@@ -59,7 +84,7 @@ impl Reader {
     pub fn open(path: &Path) -> Result<Self, StorageError> {
         let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let version = conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))?;
-        if !(2..=4).contains(&version) {
+        if !(2..=5).contains(&version) {
             return Err(StorageError::Schema(version));
         }
         // Validate the contract without fetching any usage or icon blobs.
@@ -104,9 +129,10 @@ impl Reader {
         if range.is_empty() {
             return Ok(vec![]);
         }
+        let fresh = fresh_sql(&self.conn)?;
         let mut stmt = self.conn.prepare(&format!(
             "SELECT a.exe_path, u.* FROM (
-                {FRESH}
+                {fresh}
              ) u JOIN apps a ON a.id = u.app_id ORDER BY ts, a.exe_path"
         ))?;
         let mut rows = stmt.query([range.start, range.end])?;

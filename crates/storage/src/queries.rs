@@ -60,7 +60,7 @@ pub fn query_usage_range(
     let fresh;
     let (table, ts_col) = match granularity {
         QueryGranularity::Fresh => {
-            fresh = format!("({})", crate::reader::FRESH);
+            fresh = format!("({})", crate::reader::fresh_sql(conn)?);
             (fresh.as_str(), "ts")
         }
         QueryGranularity::Minute => ("usage_minute", "minute_ts"),

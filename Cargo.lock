@@ -4329,12 +4329,14 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "chrono-tz",
  "criterion",
  "screentime-analytics",
  "screentime-collector",
  "screentime-core",
  "screentime-probe",
  "screentime-storage",
+ "tempfile",
 ]
 
 [[package]]
@@ -4356,6 +4358,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "directories",
+ "iana-time-zone",
  "rusqlite",
  "rusqlite_migration",
  "screentime-core",

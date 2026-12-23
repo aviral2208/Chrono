@@ -54,6 +54,7 @@ pub struct Source {
     pub reader: Option<Reader>,
     stamp: Option<Stamp>,
     latest: Option<i64>,
+    pub zone_warning: bool,
 }
 
 #[derive(PartialEq)]
@@ -97,6 +98,10 @@ impl Source {
             return Ok(false);
         }
         if dashboard {
+            self.zone_warning = self
+                .reader
+                .as_ref()
+                .is_some_and(|r| r.zone_warning().unwrap_or(true));
             self.latest = self
                 .reader
                 .as_ref()

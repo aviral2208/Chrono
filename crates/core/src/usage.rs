@@ -7,7 +7,7 @@ pub struct UsageRow {
     pub app_id: AppId,
     /// Inclusive Unix timestamp.
     pub start: i64,
-    /// Available precision in seconds (60 or 3600).
+    /// Available precision in seconds (60 for a minute, actual elapsed width for a rolled-up hour).
     pub seconds: u32,
     /// Additive observations.
     pub totals: Totals,

@@ -8,21 +8,16 @@ use crate::model::{AppId, Hwnd, Rect, UsageState, WindowInfo};
 ///
 /// # Rules
 /// 1. Windows are evaluated in ascending `z_order_index` order (`0` = frontmost).
-/// 2. A window is [`UsageState::Hidden`] if it is minimized, DWM-cloaked, has an empty rect,
-///    or its rect is completely contained inside any single higher z-order visible,
-///    non-minimized, non-cloaked window.
-/// 3. Otherwise, if `Some(window.hwnd) == foreground_hwnd`, it is [`UsageState::Focused`].
+/// 2. Minimized, DWM-cloaked and empty windows are hidden and never occlude.
+/// 3. A remaining foreground window is focused. Other windows are hidden
+///    when higher visible rectangles jointly cover their entire area.
 /// 4. Otherwise, it is [`UsageState::Visible`].
 /// 5. If an application has multiple windows (or multiple PIDs with windows), the highest
 ///    activity state wins (`Focused > Visible > Hidden`).
 /// 6. If `track_background` is `true`, any `AppId` in `running_apps` with no top-level windows
 ///    is recorded as [`UsageState::Background`].
 ///
-/// # Known Occlusion Limitation
-/// This initial implementation uses **single-rectangle containment**: if two side-by-side
-/// windows together cover a third window behind them, neither individual window contains
-/// the entire rectangle, so the covered window remains `Visible`. Full 2D region union
-/// subtraction can replace this check later without changing the function signature.
+/// Occlusion approximates each visible window as an opaque rectangle.
 pub fn classify(
     windows: &[WindowInfo],
     foreground_hwnd: Option<Hwnd>,
@@ -79,9 +74,7 @@ fn classify_one(
     } else if Some(window.hwnd) == foreground_hwnd {
         occluders.push(window.rect);
         UsageState::Focused
-    } else if occluders.iter().any(|cover| cover.contains(&window.rect)) {
-        // Note: if `cover` already contains `window.rect`, any future window behind us that
-        // `window.rect` would contain is also contained by `cover`, so we don't push it.
+    } else if fully_covered(&window.rect, occluders) {
         UsageState::Hidden
     } else {
         occluders.push(window.rect);
@@ -97,6 +90,35 @@ fn classify_one(
             }
         })
         .or_insert(state);
+}
+
+// Greedily cover a horizontal strip from left to right. The same chain
+// also covers every row down to the first bottom edge in that chain.
+fn fully_covered(target: &Rect, covers: &[Rect]) -> bool {
+    if covers.iter().any(|r| r.contains(target)) {
+        return true;
+    }
+    if covers.len() < 2 {
+        return false;
+    }
+    let mut y = target.top;
+    while y < target.bottom {
+        let mut bottom = target.bottom;
+        let mut x = target.left;
+        while x < target.right {
+            let Some(next) = covers
+                .iter()
+                .filter(|r| r.top <= y && y < r.bottom && r.left <= x && x < r.right)
+                .max_by_key(|r| (r.right, r.bottom))
+            else {
+                return false;
+            };
+            x = next.right;
+            bottom = bottom.min(next.bottom);
+        }
+        y = bottom;
+    }
+    true
 }
 
 #[cfg(test)]

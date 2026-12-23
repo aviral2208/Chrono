@@ -92,7 +92,10 @@ pub fn configure_and_migrate(conn: &mut Connection) -> Result<(), StorageError> 
                INSERT INTO pending_rollup SELECT DISTINCT minute_ts FROM usage_minute;"),
         M::up("ALTER TABLE apps ADD COLUMN icon_checked INTEGER NOT NULL DEFAULT 0;
                ALTER TABLE apps ADD COLUMN icon_modified INTEGER;
-               CREATE INDEX app_icon_due ON apps(icon_checked);")]);
+               CREATE INDEX app_icon_due ON apps(icon_checked);"),
+        M::up("ALTER TABLE usage_hour ADD COLUMN span_s INTEGER NOT NULL DEFAULT 3600;
+               ALTER TABLE usage_day ADD COLUMN span_s INTEGER NOT NULL DEFAULT 86400;
+               CREATE TABLE rollup_origin (id INTEGER PRIMARY KEY CHECK(id=1), zone TEXT NOT NULL);")]);
     migrations.to_latest(conn)?;
     Ok(())
 }
@@ -113,7 +116,7 @@ fn v1_upgrade_preserves_usage_and_adds_nullable_icon() {
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        4
+        5
     );
     assert_eq!(
         db.query_row("SELECT icon_checked,icon_modified FROM apps", [], |r| Ok((

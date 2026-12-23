@@ -48,6 +48,7 @@ export component OverviewWindow inherits Window {
     in property <int> idle-minutes:5;
     in property <string> monitor-label;
     in property <string> data-path;
+    in property <bool> zone-warning;
     in property <string> data-size;
     in property <string> version;
     callback sync-display(bool);
@@ -93,6 +94,7 @@ export component OverviewWindow inherits Window {
     callback edit-home(int,int,int);
     in property <[DateCell]> dates;
     in property <[Lane]> lanes;
+    in property <[int]> slots-by-minute;
     in property <[string]> hours;
     in property <int> minutes;
     in property <string> day-title;
@@ -188,7 +190,7 @@ export component OverviewWindow inherits Window {
             return reject;
         }
         if root.view==2: Activity {
-            cells:root.dates;lanes:root.lanes;hours:root.hours;minutes:root.minutes;
+            cells:root.dates;lanes:root.lanes;hours:root.hours;slots-by-minute:root.slots-by-minute;minutes:root.minutes;
             title:root.day-title;total:root.day-total;coarse:root.coarse;busy:root.day-busy;
             day:root.day;problem:root.day-problem;
             choose(index)=>{root.choose(index);}
@@ -196,7 +198,7 @@ export component OverviewWindow inherits Window {
         if root.view==4: Settings {
             system-theme <=> root.system-theme;launch-page <=> root.launch-page;close-mode <=> root.close-mode;
             idle-minutes:root.idle-minutes;retention:root.retention;monitor-label:root.monitor-label;
-            data-path:root.data-path;data-size:root.data-size;version:root.version;
+            data-path:root.data-path;zone-warning:root.zone-warning;data-size:root.data-size;version:root.version;
             sync-display(next)=>{root.sync-display(next);}
             policy(m,d)=>{root.policy(m,d);}
             open-folder=>{root.open-folder();}

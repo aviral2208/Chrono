@@ -206,6 +206,7 @@ fn main() -> anyhow::Result<()> {
                         let result = source.check(&path, anchor.today, true);
                         let changed = matches!(result, Ok(true));
                         let freshness = source.freshness(anchor.today);
+                        let zone_warning = source.zone_warning;
                         let error = if result.is_err() {
                             source = live::Source::default();
                             if !path.exists() {
@@ -224,6 +225,12 @@ fn main() -> anyhow::Result<()> {
                         }
                         let _ = weak.upgrade_in_event_loop(move |ui| {
                             ui.set_checking(false);
+                            if zone_warning && !ui.get_zone_warning() {
+                                ui.invoke_warn(
+                                    "Time zone changed or unavailable. See Data & privacy.".into(),
+                                );
+                            }
+                            ui.set_zone_warning(zone_warning);
                             ui.set_data_size(size.into());
                             ui.set_database_error(error.into());
                             ui.set_freshness(freshness.into());

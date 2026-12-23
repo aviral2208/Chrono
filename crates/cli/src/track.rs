@@ -1,6 +1,6 @@
 //! Command-line tracking.
 use anyhow::Result;
-use chrono::{Local, Utc};
+use chrono::Utc;
 use screentime_collector::{
     install_ctrlc_channel, sink::StorageSink, Collector, CollectorConfig, SystemClock,
 };
@@ -24,7 +24,7 @@ pub fn run_track(db_path: &Path, track_background: bool, retention_days: i64) ->
     {
         let _tracker_lock = lock_tracker(db_path)?;
         let mut storage = Storage::open(db_path)?;
-        let pruned = storage.prune_old_minutes(&Local, Utc::now(), retention_days)?;
+        let pruned = storage.prune_local(Utc::now(), retention_days)?;
         info!(
             db = %db_path.display(),
             pruned,

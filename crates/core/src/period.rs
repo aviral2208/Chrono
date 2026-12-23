@@ -1,8 +1,8 @@
 //! Calendar period definitions and local-time bucket boundary calculations.
 
 use chrono::{
-    DateTime, Datelike, Days, LocalResult, NaiveDate, NaiveDateTime, TimeDelta, TimeZone, Timelike,
-    Utc,
+    DateTime, Datelike, Days, LocalResult, NaiveDate, NaiveDateTime, Offset, TimeDelta, TimeZone,
+    Timelike, Utc,
 };
 
 use crate::model::CoreError;
@@ -59,7 +59,32 @@ impl Period {
                     + TimeDelta::nanoseconds(i64::from(local.nanosecond()));
                 let start_utc = instant_utc - elapsed;
                 let end_utc = start_utc + TimeDelta::hours(1);
-                Ok((start_utc, end_utc))
+                // Split at an offset change inside this clock hour. A fractional
+                // DST jump can truncate either side (e.g. Australia/Lord_Howe).
+                let offset = local.offset().fix();
+                let same = |at: DateTime<Utc>| at.with_timezone(tz).offset().fix() == offset;
+                let transition = |mut lo: i64, mut hi: i64, before: bool| {
+                    while hi - lo > 1 {
+                        let mid = lo + (hi - lo) / 2;
+                        if same(start_utc + TimeDelta::seconds(mid)) == before {
+                            lo = mid;
+                        } else {
+                            hi = mid;
+                        }
+                    }
+                    start_utc + TimeDelta::seconds(hi)
+                };
+                let start = if same(start_utc) {
+                    start_utc
+                } else {
+                    transition(0, elapsed.num_seconds(), false)
+                };
+                let end = if same(end_utc - TimeDelta::seconds(1)) {
+                    end_utc
+                } else {
+                    transition(elapsed.num_seconds(), 3599, true)
+                };
+                Ok((start, end))
             }
             Period::Day => {
                 let start_date = local.date_naive();

@@ -29,8 +29,11 @@ pub fn clear_history(path: &Path) -> Result<(), StorageError> {
     let mut db = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let version = tx.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))?;
-    if version != 4 {
+    if !(4..=5).contains(&version) {
         return Err(StorageError::Schema(version));
+    }
+    if version == 5 {
+        tx.execute("DELETE FROM rollup_origin", [])?;
     }
     tx.execute_batch(
         "DELETE FROM pending_rollup;
@@ -89,6 +92,7 @@ pub enum StorageError {
 
 #[derive(Debug, Default, Clone, Copy)]
 struct MetricAccum {
+    span_s: i64,
     focused_s: i64,
     visible_s: i64,
     hidden_s: i64,
@@ -125,6 +129,37 @@ pub struct Storage {
 }
 
 impl Storage {
+    /// Pin the first known local writer zone. Keep raw minutes pending when
+    /// local calendar boundaries are no longer comparable to existing rollups.
+    pub fn local_rollups_allowed(&self) -> Result<bool, StorageError> {
+        let Ok(zone) = iana_time_zone::get_timezone() else {
+            tracing::warn!("Time zone unknown. Deferring rollups and pruning.");
+            return Ok(false);
+        };
+        self.conn.execute(
+            "INSERT OR IGNORE INTO rollup_origin(id,zone) VALUES(1,?1)",
+            [&zone],
+        )?;
+        let matches: bool = self.conn.query_row(
+            "SELECT zone=?1 FROM rollup_origin WHERE id=1",
+            [zone],
+            |r| r.get(0),
+        )?;
+        if !matches {
+            tracing::warn!("Time zone changed. Deferring rollups and pruning.");
+        }
+        Ok(matches)
+    }
+
+    /// Run local tracker maintenance only in the original calendar zone.
+    pub fn prune_local(&mut self, now: DateTime<Utc>, days: i64) -> Result<usize, StorageError> {
+        retention_cutoff(now, days)?;
+        if !self.local_rollups_allowed()? {
+            return Ok(0);
+        }
+        self.prune_old_minutes(&chrono::Local, now, days)
+    }
+
     /// Oldest eligible icon checks, returning a revision only when a cached icon exists.
     pub fn icon_candidates(
         &self,
@@ -308,14 +343,16 @@ impl Storage {
     /// Idempotently rolls up `usage_minute` rows with `minute_ts >= since_ts` into `usage_hour`.
     ///
     /// Useful during live tracking to avoid re-scanning up to 30 days of minute rows when
-    /// only the most recent hour(s) changed. Note: pass a `since_ts` aligned to a local hour
-    /// start so the recomputed hour sums include all minutes of that hour.
+    /// only the most recent hour(s) changed. Round the starting timestamp down to include the entire first hour.
     pub fn rollup_minutes_to_hours_since<Tz: TimeZone>(
         &mut self,
         tz: &Tz,
         since_ts: i64,
     ) -> Result<usize, StorageError> {
-        self.rollup_minutes_to_hours_internal(tz, Some(since_ts))
+        let dt = DateTime::from_timestamp(since_ts, 0)
+            .ok_or_else(|| CoreError::InvalidLocalTime(since_ts.to_string()))?;
+        let start = Period::Hour.bounds_in_tz(tz, dt, WeekStart::Monday)?.0;
+        self.rollup_minutes_to_hours_internal(tz, Some(start.timestamp()))
     }
 
     fn rollup_minutes_to_hours_internal<Tz: TimeZone>(
@@ -498,24 +535,25 @@ fn group_source_rows<Tz: TimeZone>(
     };
 
     let mut grouped: HashMap<(i64, i64), MetricAccum> = HashMap::new();
-    let mut ts_bucket_cache: HashMap<i64, i64> = HashMap::new();
+    let mut ts_bucket_cache: HashMap<i64, (i64, i64)> = HashMap::new();
 
     while let Some(row) = rows.next()? {
         let app_id: i64 = row.get(0)?;
         let src_ts: i64 = row.get(1)?;
 
-        let bucket_ts = if let Some(&cached_ts) = ts_bucket_cache.get(&src_ts) {
+        let (bucket_ts, span_s) = if let Some(&cached_ts) = ts_bucket_cache.get(&src_ts) {
             cached_ts
         } else {
             let dt = DateTime::<Utc>::from_timestamp(src_ts, 0)
                 .ok_or_else(|| CoreError::InvalidLocalTime(src_ts.to_string()))?;
-            let (start, _) = target_period.bounds_in_tz(tz, dt, WeekStart::Monday)?;
-            let start_ts = start.timestamp();
-            ts_bucket_cache.insert(src_ts, start_ts);
-            start_ts
+            let (start, end) = target_period.bounds_in_tz(tz, dt, WeekStart::Monday)?;
+            let bucket = (start.timestamp(), (end - start).num_seconds());
+            ts_bucket_cache.insert(src_ts, bucket);
+            bucket
         };
 
         let metrics = MetricAccum {
+            span_s,
             focused_s: row.get(2)?,
             visible_s: row.get(3)?,
             hidden_s: row.get(4)?,
@@ -552,10 +590,11 @@ fn upsert_rollup_buckets(
         "
         INSERT INTO {target_table} (
             app_id, {ts_col}, focused_s, visible_s, hidden_s, background_s,
-            cpu_sum, cpu_n, gpu_sum, gpu_n, mem_sum, mem_n, energy_est_mwh
+            cpu_sum, cpu_n, gpu_sum, gpu_n, mem_sum, mem_n, energy_est_mwh, span_s
         )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
         ON CONFLICT(app_id, {ts_col}) DO UPDATE SET
+            span_s = excluded.span_s,
             focused_s = excluded.focused_s,
             visible_s = excluded.visible_s,
             hidden_s = excluded.hidden_s,
@@ -586,6 +625,7 @@ fn upsert_rollup_buckets(
             m.mem_sum,
             m.mem_n,
             m.energy_est_mwh,
+            m.span_s,
         ])?;
     }
 
