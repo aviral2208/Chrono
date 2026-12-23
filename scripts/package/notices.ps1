@@ -23,6 +23,7 @@ The project licences apply only to original Chrono code. Each dependency retains
 its own terms. This inventory also includes build-time dependencies.
 Slint uses the Royalty-free Desktop, Mobile, and Web Applications License 2.0.
 Inter by The Inter Project Authors is bundled under the SIL OFL in Inter-OFL.txt.
+Font metadata: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 The embedded Inter fonts use static weights 400/600 and tabular digits.
 SQLite is bundled through libsqlite3-sys (https://sqlite.org/copyright.html).
 For option-ext (MPL-2.0), obtain the unmodified source at the versioned
@@ -44,7 +45,9 @@ foreach ($p in ($packages | Sort-Object name,version)) {
     $files = @([IO.Directory]::GetFiles($dir) | Where-Object {
         [IO.Path]::GetFileName($_) -match '^(licen[cs]e|notice|copying|unlicense|copyright)([._-]|$)'
     } | Sort-Object)
-    if ($p.license -like '*LicenseRef-Slint*') {
+    if ($p.name -eq 'tracing-core') {
+        $files += Join-Path $dir 'src/spin/LICENSE'
+    } elseif ($p.license -like '*LicenseRef-Slint*') {
         $files = @(Join-Path $dir 'LICENSES/LicenseRef-Slint-Royalty-free-2.0.md')
     } elseif ($key -in 'taffy 0.15.1','rspolib 0.1.2') {
         $files = @(Join-Path $PSScriptRoot "$($p.name)-LICENSE.txt")

@@ -63,6 +63,14 @@ extracts its embedded cabinet and compares each file with staging by SHA-256.
 It separately expands the ZIP and checks payload, file count and launcher.
 These are structural checks. They cannot establish installer behavior.
 
+Keep each build with its own SHA256SUMS.txt. Before transferring the pair,
+run this read-only check on the build host. It checks numeric ordering,
+shared upgrade identity and distinct product and package codes.
+
+```powershell
+./scripts/package/check-upgrade.ps1 -Older ./old/Chrono-0.1.0-windows-x64.msi -Newer ./new/Chrono-0.1.1-windows-x64.msi
+```
+
 Use a fresh VM snapshot and record the Windows build, versions, checksums
 and results. Keep verbose logs private. Run Windows Installer ICE validation
 before distributing. The following checks are pending.
@@ -86,6 +94,9 @@ before distributing. The following checks are pending.
 6. Exercise the portable launcher with spaces, missing files, a read-only
    folder, a moved Data directory and a second Windows account.
 
+Record results in the [VM worksheet](vm-verification.md). Repeat with the
+actual candidate and previous distributed build before shipping.
+
 ## Attribution, audit and signing
 
 - Original code uses MIT OR Apache-2.0. Confirm copyright holders and the
@@ -106,7 +117,8 @@ before distributing. The following checks are pending.
 - Targeted RustSec checks found rusqlite 0.43.0 and libsqlite3-sys 0.40.0
   beyond the patched thresholds for RUSTSEC-2021-0128 and RUSTSEC-2026-0459.
   A current full cargo audit of Cargo.lock remains mandatory before release.
-  The local environment lacks cargo-audit and its advisory database.
+  See the [release log](windows-release.md#local-release-review) for the
+  full lockfile findings and follow-up.
 - Unsigned previews can trigger SmartScreen. Do not disable protection.
   For an authorized release, choose a trusted code-signing service or
   certificate, sign and timestamp the staged executables before assembly,
@@ -120,7 +132,7 @@ dependencies with [the inventory](../scripts/package/windows-dependencies.txt).
 Each line records a name, exact version and declared licence expression.
 The initial inventory covers 317 versions. It excludes unrelated workspace
 tools and test-only dependencies. The release workflow separately installs
-cargo-audit 0.22.1 and checks the entire lockfile before creating packages.
+cargo-audit 0.23.0 and checks the entire lockfile before creating packages.
 
 After a dependency update, run this from the repository root in PowerShell.
 

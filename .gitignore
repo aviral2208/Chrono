@@ -10,6 +10,15 @@ target/
 *.db-wal
 *.db-shm
 *.db.lock
+*.sqlite
+*.sqlite3
+*.sqlite*-wal
+*.sqlite*-shm
+*.sqlite*-journal
+*.log
+*.dmp
+*.pfx
+*.p12
 
 # Local measurement data can contain process details.
 *.etl
@@ -19,6 +28,8 @@ perf-results/
 
 # Secrets / local config
 .env
+.env.*
+!.env.example
 *.local.toml
 
 # OS / editor

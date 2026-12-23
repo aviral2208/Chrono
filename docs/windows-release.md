@@ -112,7 +112,7 @@ interval. Never add speculative seconds to historical totals.
 ## R9 · GitHub release · v1.0.0
 
 - [ ] Audit history for personal data. Refresh README, screenshots, privacy and support docs.
-- [ ] Add changelog, security and contributor guides, issue templates and a release workflow.
+- [x] Add changelog, security and contributor guides, issue templates and a release workflow.
 - [ ] Build from a reviewed tag, sign as configured, package, checksum and verify downloads.
 - [ ] Review draft release, notices and known limitations before manual publication.
 
@@ -382,3 +382,62 @@ restricted-session daemon failures. Packaging and publication remain open.
 - Added inventory verification to Windows CI and a lockfile audit to the
   manual release workflow. Both YAML files parsed locally. Hosted checks
   and the RustSec audit remain unverified. See [the review procedure](packaging.md#reviewing-dependency-changes).
+
+### Local release review
+
+Reviewed `a65ce0e` on 2026-12-24. Cargo-audit 0.23.0 checked 649 locked
+dependencies against 1,689 RustSec advisories at `6c06395c4`. No known
+vulnerabilities reported. All eight warnings concern maintenance. None
+offers a patched version. No advisories were suppressed.
+
+| Crate | RustSec ID | Exposure and follow-up |
+|---|---|---|
+| chrono 0.4.46 | 2026-0543 | Runtime across the workspace and Slint. Evaluate jiff against local-day, DST, retention and historical rollup behavior before migrating. Track Slint separately. |
+| chrono-tz 0.10.4 | 2026-0555 | Development dependency for zone fixtures. Review test coverage and zone data with the chrono migration. |
+| pin-utils 0.1.1 | 2026-0441 | Build tooling through spin_on in slint-build and slint-macros. Recheck upstream changes on Slint updates. |
+| bincode 2.0.1 | 2025-0141 | Via typed-index-collections outside the Windows package graph. Recheck its feature selection on updates. |
+| ttf-parser 0.25.1 | 2026-0192 | Via owned_ttf_parser outside the Windows package graph. Monitor upstream font stack replacement. |
+| zbus_names 4.3.5, zvariant 5.15.1, zvariant_derive 5.15.1 | 2026-0371, 2026-0370, 2026-0372 | D-Bus dependencies outside the Windows package graph. Monitor upstream adoption of zbus 6. |
+
+Recheck before tagging and explicitly review continued runtime maintenance
+risk. No timekeeping changes in this pass. Formatting, strict Clippy and
+85/85 tests passed with desktop access. Three additional runs of the daemon
+process suite passed. Both previously failing cases require a working
+Windows session window. No intermittent failure reproduced with that access.
+
+**Distribution review**
+
+- Regenerated all 317 notices on PowerShell 5.1 and 7. Checked dpi and
+  unicode-ident compound terms, option-ext source link and MPL text. Added
+  the nested tracing-core spin MIT notice. The fontdb test font is outside
+  the payload. Preserved the Inter 4.001 embedded 2016 credit alongside
+  the bundled 2020 OFL notice. Its header specifies no reserved font name.
+- Settings includes AboutSlint. Check reachability in the final build and
+  plan the public badge as described in [packaging](packaging.md). The
+  shared clock SVG entered at e45e972 and generates ten icon sizes from
+  16 to 256 px. Confirm ownership, product name, publisher, original-code
+  copyright, native runtime redistribution rights and signing before release.
+- Built unsigned VM fixtures from an isolated source archive with a local
+  0.1.0 to 0.1.1 version change. Only nine workspace versions changed in
+  the copy's lockfile. Both MSI/ZIP pairs passed payload and SHA-256 checks.
+  The upgrade preflight confirmed distinct product and package codes and
+  a shared upgrade code. No installation performed. ICE tools were not
+  found locally. Complete the [VM worksheet](vm-verification.md) before beta.
+  The two-hour performance run remains deferred.
+
+**Public repository gates**
+
+- All advertised origin tips (main, feature-daemon and pull/1/head) were
+  reachable locally. Scanned 75 commits and 486 distinct file contents
+  across local refs, including commit messages, for common credential and
+  personal path patterns. No matches. This cannot rule out every secret.
+  Expanded ignores for database variants, logs, dumps and signing material.
+- Existing metadata exposes a personal name and email. Confirm acceptance
+  before visibility changes. Recheck refs and scans after changes, verify
+  private reporting, and review the intended default branch. Origin main
+  does not contain this local release work.
+- Pinned checkout and artifact actions to the observed v4 commits. Updated
+  the audit tool and added manifest and tag checks before draft creation.
+  Parsed both workflows and validated the checksum step locally. Hosted
+  execution, release environment reviewers, tag protection and authenticated
+  draft verification remain open. Keep draft dispatch off until approved.
