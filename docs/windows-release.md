@@ -11,7 +11,7 @@ Keep the existing v0.1.0-phase1 tag. Packaging and publication are separate deci
 - [x] Freeze Windows x64 scope and document known gaps below.
 - [x] Configure Windows CI for formatting, strict Clippy, tests and release binaries.
 - [x] Recheck the daemon process tests on a Windows desktop.
-- [ ] Confirm the first hosted run after push.
+- [x] Confirm the [first hosted Windows run](https://github.com/aviral2208/screentime/actions/runs/51598509055) on main.
 
 Ship tracking, four window states, CPU, memory, estimated battery, calendar
 history, customizable Home, Overview, Apps and details, Activity, Settings,
@@ -523,3 +523,14 @@ Programs folder survive removal, in addition to the VM worksheet scenarios.
 - Completion remains open for the installer lifecycle, physical displays,
   theme and scaling coverage, sustained performance, rights and signing,
   hosted checks and external beta feedback. The two-hour run stays deferred.
+
+### First hosted Windows verification · 2026-12-24
+
+The [Windows job](https://github.com/aviral2208/screentime/actions/runs/51598509055/job/159481142368)
+passed on main at `62f6ac7` in 29m22s. It checked formatting, strict Clippy,
+workspace tests, the release CLI, dashboard and daemon builds, dependency
+notices, MSI and portable ZIP contents and checksums.
+
+The runner warned that checkout targeted Node.js 20. Updated both workflows
+to pinned Node.js 24 actions for checkout and artifact transfer. The manual
+release workflow, approval settings and live installer tests remain pending.
