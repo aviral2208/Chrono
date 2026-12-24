@@ -117,7 +117,8 @@ interval. Never add speculative seconds to historical totals.
 - [x] Review local history and advertised remote tips for personal data. Refresh README, screenshots, privacy and support docs.
 - [x] Maintainer approved preserving the existing Git identities for future public display.
 - [ ] Repeat the history and hosted content scan immediately before visibility changes.
-- [ ] Confirm rights to original code, icon and demo images and approve the publisher credit.
+- [x] Confirm the origin of the Chrono logo and both README screenshots.
+- [ ] Approve publication of the original code, logo and demo screenshots under MIT OR Apache-2.0 and confirm the copyright and publisher credit.
 - [ ] Verify a confidential contact route. When public, enable GitHub private reporting and verify the form from a non-maintainer account.
 - [x] Add changelog, security and contributor guides, issue templates and a release workflow.
 - [ ] Build from a reviewed tag, sign as configured, package, checksum and verify downloads.
@@ -561,13 +562,28 @@ release workflow, approval settings and live installer tests remain pending.
   [SPDX MIT](https://spdx.org/licenses/MIT.html) and [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt).
   Restored the standard Apache appendix placeholder. The bundled OFL
   matches [Google Fonts Inter](https://github.com/google/fonts/blob/main/ofl/inter/OFL.txt).
-  The self-contained clock SVG first appeared in e45e972 and the screenshots
-  in a65ce0e. The maintainer is reviewing rights to the original code,
-  [icon](../crates/chrono.svg), [Home](images/home.png) and
-  [Overview](images/overview.png) images and the Chrono contributors label.
-  Keep publication on hold until those decisions are recorded.
+  Asset origins are documented below. The maintainer's publication
+  decision and the proposed Chrono contributors credit remain open.
 - Regenerated notices for all 317 Windows package versions and checked
   source URL coverage, notice references and both supplemental MIT texts
   against the upstream revisions in [packaging](packaging.md). RustSec
   reported no known vulnerabilities and the same eight maintenance
   warnings. Recheck native redistribution rights separately before shipping.
+
+### Logo and screenshot provenance
+
+- **[Clock logo](../crates/chrono.svg).** The original development session
+  shows Codex writing the SVG directly for Chrono from geometric shapes.
+  The violet C, clock hands and mint dot are defined inline. No external
+  image was imported. The SVG remains identical to the file in e45e972.
+- **[Home](images/home.png).** The 1366×768 light-mode image matches the
+  original Windows client-area capture `target/home-light.png` by SHA-256.
+  The R6 capture record identifies the seeded Home view at 100% scale.
+- **[Overview](images/overview.png).** The 3840×2160 dark-mode image matches
+  `target/r6-1-0-3840-2160.rgba.png` by SHA-256. Its decoded pixels also
+  match the original raw Slint RGBA snapshot at simulated 200% scale.
+- Both PNGs are unchanged since a65ce0e. Both show the offline demo with
+  synthetic activity. The [demo generator](../crates/cli/src/demo.rs)
+  draws the example app icons from colour values and pixel masks. The
+  app names identify examples and do not imply endorsement. The original
+  capture files are local review evidence and are excluded from Git.
