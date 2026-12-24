@@ -34,7 +34,7 @@ function Add-MsiRow($name) {
 $summary = $db.SummaryInformation(12)
 $summary.Property(2) = 'Installation Database'
 $summary.Property(3) = 'Chrono'
-$summary.Property(4) = 'Chrono contributors'
+$summary.Property(4) = 'Aviral Varma'
 $summary.Property(7) = 'x64;1033'
 $summary.Property(9) = [guid]::NewGuid().ToString('B').ToUpperInvariant()
 $summary.Property(14) = 500
@@ -50,7 +50,7 @@ Add-MsiRow Property ProductCode $product
 Add-MsiRow Property ProductLanguage '1033'
 Add-MsiRow Property ProductName Chrono
 Add-MsiRow Property ProductVersion $Version
-Add-MsiRow Property Manufacturer 'Chrono contributors'
+Add-MsiRow Property Manufacturer 'Aviral Varma'
 Add-MsiRow Property UpgradeCode $upgrade
 Add-MsiRow Property SecureCustomProperties 'OLDERCHRONO;NEWERCHRONO'
 Add-MsiRow Property ARPNOMODIFY '1'

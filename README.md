@@ -86,7 +86,10 @@ databases, raw logs, personal paths and screenshots of real activity.
 
 ## License
 
-Original Chrono code is available under [MIT](LICENSE-MIT) or
-[Apache-2.0](LICENSE-APACHE). Built with [Slint](https://slint.dev/) and
+Copyright © 2026 Aviral Varma, publisher of Chrono.
+
+You may use the original Chrono code, clock logo and demo screenshots under
+either [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
+Built with [Slint](https://slint.dev/) and
 [Inter](crates/app/ui/fonts/README.md). Third-party components retain their
 own terms. See the notices included in each package.

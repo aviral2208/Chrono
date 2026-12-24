@@ -12,12 +12,13 @@ function Read-MsiValue($sql) {
         if ($null -ne $row) { return $row.StringData(1) }
     } finally {$null=$view.Close()}
 }
-$props=@{ProductName='Chrono';ProductVersion=$Version;ALLUSERS=$null}
+$props=@{ProductName='Chrono';ProductVersion=$Version;Manufacturer='Aviral Varma';ALLUSERS=$null}
 foreach($name in $props.Keys) {
     $actual=Read-MsiValue "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='$name'"
     if($actual -ne $props[$name]) {throw "Unexpected MSI property $name ($actual vs $($props[$name]))"}
 }
 $summary=$db.SummaryInformation(0)
+if($summary.Property(4) -ne $props.Manufacturer){throw 'Unexpected MSI author'}
 if($summary.Property(7) -ne 'x64;1033' -or $summary.Property(15) -ne 10){throw 'Unexpected platform or installation context'}
 # Every authored column needs a validation rule for ICE03.
 $view=$db.OpenView('SELECT `Table`,`Name` FROM `_Columns`')
@@ -78,6 +79,11 @@ while($row=$view.Fetch()){
     if($name -notin $files.Name -or $seen.ContainsKey($name)){throw "Unexpected MSI file $name"}
     $seen[$name]=$true
     $original=Get-Item -LiteralPath "$Stage/$name"
+    if ($original.Extension -eq '.exe' -and
+        ($original.VersionInfo.CompanyName -ne $props.Manufacturer -or
+         $original.VersionInfo.LegalCopyright -ne 'Copyright (c) 2026 Aviral Varma')) {
+        throw "Unexpected publisher or copyright for $name"
+    }
     if ($original.Extension -eq '.exe' -and
         ($row.StringData(4) -ne "$Version.0" -or $row.StringData(5) -ne '1033')) {
         throw "Unexpected MSI executable version or language for $name"

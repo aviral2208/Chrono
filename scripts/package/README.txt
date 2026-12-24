@@ -1,6 +1,9 @@
 Chrono for Windows x64 - local preview
 =====================================
 Unsigned development build. Do not redistribute this preview.
+Publisher: Aviral Varma
+Copyright (c) 2026 Aviral Varma. Original Chrono code is MIT OR Apache-2.0.
+See LICENSE-MIT.txt, LICENSE-APACHE.txt, Inter-OFL.txt and Third-party.txt.
 
 Portable ZIP
 Extract the whole ZIP to a writable folder. Open Chrono.cmd to use history

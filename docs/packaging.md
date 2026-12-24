@@ -125,10 +125,12 @@ actual candidate and previous distributed build before shipping.
 
 ## Attribution, audit and signing
 
-- Original code uses MIT OR Apache-2.0. Confirm copyright holders and the
-  provisional Chrono contributors publisher label before release. See the
+- Aviral Varma is the copyright holder and publisher. Original Chrono code,
+  the clock logo and demo screenshots use MIT OR Apache-2.0. See the
   [logo and screenshot provenance](windows-release.md#logo-and-screenshot-provenance)
-  record for the verified origins and the release checklist for approvals.
+  record for the verified origins. Packaging checks the MSI manufacturer
+  and author and both executable credits. These fields do not authenticate
+  the publisher. The previews are unsigned.
 - Chrono uses the in-app attribution option in section 2(a) of the
   [Slint desktop licence](https://slint.dev/legal/royalty-free/2.0/).
   Keep the official AboutSlint component reachable from Settings > About.

@@ -100,7 +100,8 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName", "Chrono contributors\0"
+            VALUE "CompanyName", "Aviral Varma\0"
+            VALUE "LegalCopyright", "Copyright (c) 2026 Aviral Varma\0"
             VALUE "FileDescription", "{description}\0"
             VALUE "FileVersion", "{version}\0"
             VALUE "InternalName", "{name}\0"

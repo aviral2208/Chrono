@@ -118,8 +118,9 @@ interval. Never add speculative seconds to historical totals.
 - [x] Maintainer approved preserving the existing Git identities for future public display.
 - [ ] Repeat the history and hosted content scan immediately before visibility changes.
 - [x] Confirm the origin of the Chrono logo and both README screenshots.
-- [ ] Approve publication of the original code, logo and demo screenshots under MIT OR Apache-2.0 and confirm the copyright and publisher credit.
-- [ ] Verify a confidential contact route. When public, enable GitHub private reporting and verify the form from a non-maintainer account.
+- [x] Confirm MIT OR Apache-2.0 for the original code, logo and demo screenshots. Aviral Varma is the copyright holder and publisher.
+- [x] Select GitHub private vulnerability reporting for public source releases and document the private preview contact process.
+- [ ] Immediately after an authorized visibility change, enable [GitHub private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/working-with-repository-security-advisories/configuring-private-vulnerability-reporting-for-a-repository) and verify the form from a non-maintainer account.
 - [x] Add changelog, security and contributor guides, issue templates and a release workflow.
 - [ ] Build from a reviewed tag, sign as configured, package, checksum and verify downloads.
 - [ ] Review draft release, notices and known limitations before manual publication.
@@ -300,9 +301,9 @@ The two-hour R5 trial is deferred by request. Other R5 gates remain open.
 The app and daemon embed the same SVG as the tray and widget, rasterized
 at 16, 20, 24, 32, 40, 48, 64, 96, 128 and 256 px. Both local copies
 matched their locked release builds. Checked each embedded icon group and
-image resource plus Windows version metadata. Product is Chrono, version
-is the current Cargo version (0.1.0). Chrono contributors is a provisional
-company label pending publisher selection. No signing identity implied.
+image resource plus Windows version metadata. Both builds identified
+Chrono at the Cargo version then in use (0.1.0). The provisional company
+label was later replaced with Aviral Varma. No signing identity implied.
 The build uses Windows SDK rc.exe. Set RC for a nonstandard SDK location.
 
 First launch now explains collection, background use and optional Windows
@@ -367,8 +368,8 @@ restricted-session daemon failures. Packaging and publication remain open.
   visibility before publication. Repeat against all remote refs before
   changing visibility. Keep the existing tag and history intact.
 - Added the demo walkthrough, development guide, privacy and reporting
-  policies, contributor guide, changelog and issue templates. Verify a
-  working private contact channel before opening the repository.
+  policies, contributor guide, changelog and issue templates. Follow
+  [SECURITY.md](../SECURITY.md) for the current reporting process.
 - The Windows preview workflow requires a reviewed tag matching the numeric
   package version with optional beta or rc suffix. Default dispatch builds
   unsigned artifacts only. Configure reviewers for the release environment
@@ -420,11 +421,11 @@ Windows session window. No intermittent failure reproduced with that access.
   the nested tracing-core spin MIT notice. The fontdb test font is outside
   the payload. Preserved the Inter 4.001 embedded 2016 credit alongside
   the bundled 2020 OFL notice. Its header specifies no reserved font name.
-- Settings includes AboutSlint. Check reachability in the final build and
-  plan the public badge as described in [packaging](packaging.md). The
+- Settings includes AboutSlint. Check reachability in the final build
+  as described in [packaging](packaging.md). The
   shared clock SVG entered at e45e972 and generates ten icon sizes from
-  16 to 256 px. Confirm ownership, product name, publisher, original-code
-  copyright, native runtime redistribution rights and signing before release.
+  16 to 256 px. Verify native runtime redistribution rights and signing
+  before distributing binaries.
 - Built unsigned VM fixtures from an isolated source archive with a local
   0.1.0 to 0.1.1 version change. Only nine workspace versions changed in
   the copy's lockfile. Both MSI/ZIP pairs passed payload and SHA-256 checks.
@@ -440,10 +441,8 @@ Windows session window. No intermittent failure reproduced with that access.
   across local refs, including commit messages, for common credential and
   personal path patterns. No matches. This cannot rule out every secret.
   Expanded ignores for database variants, logs, dumps and signing material.
-- Existing metadata exposes a personal name and email. Confirm acceptance
-  before visibility changes. Recheck refs and scans after changes, verify
-  private reporting, and review the intended default branch. Origin main
-  does not contain this local release work.
+- Existing metadata exposed a personal name and email. The maintainer
+  subsequently accepted that attribution. See R9 for the final checks.
 - Pinned checkout and artifact actions to the observed v4 commits. Updated
   the audit tool and added manifest and tag checks before draft creation.
   Parsed both workflows and validated the checksum step locally. Hosted
@@ -513,8 +512,7 @@ Programs folder survive removal, in addition to the VM worksheet scenarios.
   including all advertised remote tips. No matching secrets, private paths
   or data filenames found. Author metadata still exposes a name and email.
   GitHub reported private visibility and main as the default branch. A
-  private vulnerability reporting lookup returned 404. Verify a working
-  private contact before opening the repository.
+  private vulnerability reporting lookup returned 404 while private.
 - RustSec database bc59f0e1 covered 1,691 advisories. The 649 locked
   dependencies had no reported vulnerabilities and the same eight
   unmaintained warnings documented above.
@@ -562,8 +560,8 @@ release workflow, approval settings and live installer tests remain pending.
   [SPDX MIT](https://spdx.org/licenses/MIT.html) and [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt).
   Restored the standard Apache appendix placeholder. The bundled OFL
   matches [Google Fonts Inter](https://github.com/google/fonts/blob/main/ofl/inter/OFL.txt).
-  Asset origins are documented below. The maintainer's publication
-  decision and the proposed Chrono contributors credit remain open.
+  Asset origins are documented below. The maintainer confirmed the
+  licence and Aviral Varma credit. Visibility changes require separate approval.
 - Regenerated notices for all 317 Windows package versions and checked
   source URL coverage, notice references and both supplemental MIT texts
   against the upstream revisions in [packaging](packaging.md). RustSec
@@ -587,3 +585,19 @@ release workflow, approval settings and live installer tests remain pending.
   draws the example app icons from colour values and pixel masks. The
   app names identify examples and do not imply endorsement. The original
   capture files are local review evidence and are excluded from Git.
+
+### Publisher and privacy review · 2026-12-25
+
+- Aviral Varma confirmed the MIT OR Apache-2.0 choice and publisher
+  credit. Verified the Windows company and copyright fields in both
+  packaged executables, MSI author and manufacturer, packaged MIT text
+  and portable README. The unsigned MSI passed ICE with the seven expected
+  per-user warnings. No installation or signing was performed.
+- Before this change, the scan covered 84 commits, 538 distinct file
+  contents, all advertised GitHub tips, the closed pull request and three
+  hosted CI logs. No matching credentials or personal paths surfaced.
+  Git identities matched the approved attribution. No releases or hosted
+  artifacts were listed. Repeat the scan after any further changes and
+  immediately before making the repository public.
+- The repository stays private. After an authorized public launch, enable
+  the reporting form described in [SECURITY.md](../SECURITY.md).
