@@ -121,7 +121,7 @@ cargo run --release -p screentime-app -- --demo --db .scratch/chrono-review.db
 Use Ctrl+K for Quick actions. Choose a view, press / for app search,
 1 through 5 for a period, or L or D for appearance. In Settings (Ctrl+,),
 use Ctrl+Left and Ctrl+Right to change tabs. Chrono animations default to On
-independently of Windows. Toggle them in Appearance in the preference file beside the database.
+independently of Windows. Toggle them in **Settings → Application → Animations**.
 Chrono opens on Home (Ctrl+0). Choose Customize to arrange modules. Append
 `--widget` to the demo command to open just the widget, optionally with
 `--on-top`. Use Ctrl+1 for Overview, Ctrl+2 for Apps, or Ctrl+3 for Activity.

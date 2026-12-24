@@ -2,16 +2,25 @@
 # Build and verify local Windows x64 preview packages. No install, signing or upload.
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
-$oldFlags=$env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS
+$oldFlags=$env:CARGO_ENCODED_RUSTFLAGS
 Push-Location $root
 try {
     if(!$env:SystemRoot -or ![Environment]::Is64BitProcess){throw 'Use 64-bit Windows PowerShell.'}
-    if($env:RUSTFLAGS -or $env:CARGO_ENCODED_RUSTFLAGS -or $oldFlags){throw 'Use a clean shell without Rust flag overrides.'}
+    if($env:RUSTFLAGS -or $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS -or $oldFlags){throw 'Use a clean shell without Rust flag overrides.'}
     $target='x86_64-pc-windows-msvc'
-    $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS='-C target-feature=+crt-static'
+    $meta=cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
+    if($LASTEXITCODE){throw 'Cannot resolve workspace paths'}
+    # Keep build paths out of panic locations, including generated Slint code.
+    # Cargo's encoded form preserves spaces in paths. Last matching prefix wins.
+    $cargoHome=if($env:CARGO_HOME){(Resolve-Path -LiteralPath $env:CARGO_HOME).Path}else{Join-Path $HOME '.cargo'}
+    $paths=[ordered]@{profile=$HOME;cargo=$cargoHome;chrono=$root;build=$meta.target_directory}
+    $flags=@('-C','target-feature=+crt-static')
+    foreach($entry in $paths.GetEnumerator()){
+        $flags+="--remap-path-prefix=$($entry.Value)=/$($entry.Key)"
+    }
+    $env:CARGO_ENCODED_RUSTFLAGS=$flags -join [char]31
     cargo build --locked --release --target $target -p screentime-app -p screentime-daemon
     if($LASTEXITCODE){throw 'Release build failed'}
-    $meta=cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
     $version=($meta.packages | Where-Object name -eq 'screentime-app').version
     if($version -notmatch '^\d+\.\d+\.\d+$' -or ([version]$version).Major -gt 255 -or
         ([version]$version).Minor -gt 255 -or ([version]$version).Build -gt 65535){throw 'Expected an MSI-compatible numeric version'}
@@ -27,6 +36,7 @@ try {
     if(!$dump){throw 'Run from a Visual Studio x64 developer shell with dumpbin.'}
     foreach($name in 'screentime-app.exe','screentime-daemon.exe'){
         $exe=Get-Item "$($meta.target_directory)/$target/release/$name"
+        & "$PSScriptRoot/package/check-paths.ps1" -File $exe.FullName -Prefixes $paths.Values
         if($exe.VersionInfo.ProductName -ne 'Chrono' -or $exe.VersionInfo.ProductVersion -ne $version){throw "Version mismatch $name"}
         $imports=& $dump /dependents $exe.FullName
         if($LASTEXITCODE -or ($imports -match '(VCRUNTIME|MSVCP|ucrtbase).*\.dll')){throw "Inspect runtime dependencies for $name"}
@@ -63,6 +73,6 @@ try {
     }
     Write-Host "Verified local preview in $dest"
 } finally {
-    $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=$oldFlags
+    $env:CARGO_ENCODED_RUSTFLAGS=$oldFlags
     Pop-Location
 }

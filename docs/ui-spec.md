@@ -69,7 +69,7 @@ Tab or Ctrl+,. Keep focus visible when virtual rows scroll.
 
 ## Desktop review build
 
-Run the [synthetic preview](../README.md#chrono-desktop-preview) with `--demo --db <fixture>`. A fixed
+Run the [synthetic preview](development.md#chrono-desktop-preview) with `--demo --db <fixture>`. A fixed
 clock and an offline label keep the historical fixture separate from live
 tracking. Ctrl+K opens Quick actions. Press / to search Apps by name or executable path. Enter opens the first
 match and Esc closes the drawer. Sort by a column, then activate it again

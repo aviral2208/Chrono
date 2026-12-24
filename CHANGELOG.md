@@ -8,6 +8,7 @@
 - Corrected MSI validation metadata, executable languages and empty-folder cleanup.
 - Added Windows package checks for licence inventory, file hashes and uninstall rules.
 - Fixed the portable launcher opening a dashboard when an existing Data folder is read-only.
+- Removed local build paths from packaged Windows executables and added a check before packaging.
 
 The preview is unsigned. Installer lifecycle checks and sustained performance
 testing remain open. See the [release tracker](docs/windows-release.md).

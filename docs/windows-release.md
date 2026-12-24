@@ -114,7 +114,8 @@ interval. Never add speculative seconds to historical totals.
 
 ## R9 · GitHub release · v1.0.0
 
-- [ ] Audit history for personal data. Refresh README, screenshots, privacy and support docs.
+- [x] Review local history and advertised remote tips for personal data. Refresh README, screenshots, privacy and support docs.
+- [ ] Confirm acceptance of public commit metadata and a working private reporting channel. Repeat the scan before visibility changes.
 - [x] Add changelog, security and contributor guides, issue templates and a release workflow.
 - [ ] Build from a reviewed tag, sign as configured, package, checksum and verify downloads.
 - [ ] Review draft release, notices and known limitations before manual publication.
@@ -498,3 +499,27 @@ Programs folder survive removal, in addition to the VM worksheet scenarios.
   copy. Parsed the workflow scripts and checked matching and mismatched
   preview tags locally. Uploads now select only the matching version.
   GitHub-hosted runs and release approval settings remain unverified.
+
+### Pre-merge review · 2026-12-24
+
+- Built the demo offline from a fresh source archive. Verified the generated
+  demo shortcut, opened and closed the dashboard and confirmed the synthetic
+  database hash was unchanged. Checked local documentation links and anchors.
+- Scanned all 78 commits and 509 blobs reachable before this review commit,
+  including all advertised remote tips. No matching secrets, private paths
+  or data filenames found. Author metadata still exposes a name and email.
+  GitHub reported private visibility and main as the default branch. A
+  private vulnerability reporting lookup returned 404. Verify a working
+  private contact before opening the repository.
+- RustSec database bc59f0e1 covered 1,691 advisories. The 649 locked
+  dependencies had no reported vulnerabilities and the same eight
+  unmaintained warnings documented above.
+- The older local binaries contained absolute source paths. Keep earlier
+  fixtures private. Remapped build paths for the distribution build and
+  confirmed the package check rejected the original binaries. Both rebuilt
+  executables passed. Verified the payloads, hashes, synthetic dashboard and
+  a two-second isolated tracker run. The rebuilt 0.1.0 MSI passed ICE with
+  the seven expected per-user warnings. No installation performed.
+- Completion remains open for the installer lifecycle, physical displays,
+  theme and scaling coverage, sustained performance, rights and signing,
+  hosted checks and external beta feedback. The two-hour run stays deferred.

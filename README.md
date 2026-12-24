@@ -1,59 +1,66 @@
 # Chrono
 
-Chrono is a Windows x64 desktop app for understanding where your screen time goes.
-It records activity locally and shows which apps had focus, which stayed visible
-and how much CPU and memory they used.
+**Screen time and resource monitoring for Windows x64.** Chrono shows which apps
+had your attention, which stayed visible, and how much CPU and memory they used.
+A native Rust and Slint dashboard reads your history from a local SQLite database.
 
-**Development preview** · Windows x64 only. The local packages are unsigned.
-Clean-machine installation, upgrade and removal tests are still pending.
-See the [release checklist](docs/windows-release.md).
+[Try the demo](#try-the-demo) · [Tracking and privacy](#tracking-and-privacy) · [Build guide](docs/development.md) · [Release status](docs/windows-release.md)
 
-![Chrono Home in light mode with synthetic daily activity](docs/images/home.png)
+![Chrono Home in light mode showing synthetic daily activity](docs/images/home.png)
+
+> **Development preview.** The Windows packages are unsigned. Clean-machine
+> installation, upgrade and removal tests are pending. For a first look, use
+> the demo with synthetic data.
 
 ## Try the demo
 
-On Windows x64, install stable Rust with the MSVC toolchain, Visual Studio C++
-Build Tools and a Windows SDK. From the repository root in PowerShell 5.1 or later, run
+From the repository root on Windows x64, use PowerShell 5.1 or 7 with stable
+Rust (MSVC), Visual Studio C++ Build Tools and a Windows SDK.
 
 ```powershell
 .\scripts\build-local.ps1
 ```
 
-Open **Chrono Demo** in the generated **Chrono-local** folder. It shows 400 days
-of synthetic history on a fixed date. Use this shortcut for presentations.
-The separate **Chrono** shortcut opens your personal profile.
-
-For a quick tour, compare two weeks in **Overview**, select an app in **Apps**,
-then find its sessions in **Activity**. The demo uses a fixed date and disables
-tracking and history deletion.
-
-## Start tracking
-
-Open **Chrono** and choose **Start tracking** to start the collector now and
-on future dashboard launches. **Continue without tracking** lets you browse
-existing history. Change this choice in **Settings → Tracker**. Starting
-with Windows is a separate opt-in.
-
-Chrono stores app names, executable paths, icons and usage locally. Use
-**Settings → Data & privacy** to find your database. Read the
-[privacy guide](PRIVACY.md) before sharing a screenshot or moving your data.
+Open **Chrono Demo** in the generated **Chrono-local** folder. It includes
+400 days of synthetic history, uses a fixed review date, and disables tracking
+and history deletion. The separate **Chrono** shortcut opens your normal profile.
 
 ## Explore your day
 
-- Customize **Home** to keep the charts you use most.
-- Open **Overview** to compare periods from an hour to a year.
-- Select an app in **Apps** to inspect its history. **Activity** shows when you used it.
-- Press **Ctrl+K** for quick actions or **Ctrl+,** for settings.
-- Use the tray to pause or stop tracking. Closing the dashboard can leave tracking active.
+| View | What you can do | Shortcut |
+|---|---|---|
+| Home | Choose and arrange the charts you want to see first | `Ctrl+0` |
+| Overview | Compare hours, days, weeks, months or years | `Ctrl+1` |
+| Apps | Search with `/`, sort by usage and inspect an app's history | `Ctrl+2` |
+| Activity | Pick a date and see which apps were visible together | `Ctrl+3` |
+| Settings | Choose a theme, adjust motion and configure the tracker and widget | `Ctrl+,` |
+
+Press `Ctrl+K` for quick actions. For a compact view, keep the desktop widget
+above other windows or place it near the wallpaper.
 
 ![Weekly Overview with synthetic data in dark mode](docs/images/overview.png)
 
-Focused time counts the foreground app. Several apps can be visible at once,
-so their visible times can add up to more than elapsed time. Battery use is
-estimated. GPU usage is unavailable. Window shapes and shared memory can
-affect visibility and memory estimates.
+**How to read the numbers.** If two apps are visible side by side for ten
+minutes, each can receive ten visible minutes. Only the foreground app
+receives focused time. Chrono uses focused time for screen time. Battery
+use is estimated, shared memory can appear in multiple processes, and GPU
+usage is unavailable. See [measurement limits](docs/development.md#known-limitations).
 
-## Installation and support
+## Tracking and privacy
+
+On the first normal launch, choose **Start tracking** to run the collector
+now and on future dashboard launches, or **Continue without tracking** to
+browse existing history. Change this in **Settings → Tracker**. Starting
+with Windows is a separate opt-in.
+
+- Pause or stop tracking from the system tray. Closing the dashboard can
+  leave the tracker and widget running.
+- Find your database in **Settings → Data & privacy**. It contains app
+  names, executable paths, icons and usage measurements.
+- To clear recorded history, stop tracking and choose **Clear history**.
+  Preferences and logs remain. See [privacy and data removal](PRIVACY.md).
+
+## Windows packages
 
 | Build | How to open it | Where history lives |
 |---|---|---|
@@ -62,14 +69,24 @@ affect visibility and memory estimates.
 | Portable ZIP | Extract everything to a writable folder and open `Chrono.cmd` | `Data` inside the extracted folder |
 | MSI preview | Test only in a [disposable Windows VM](docs/vm-verification.md) | The guest user's profile |
 
-Launching the portable EXE directly uses your normal profile. Keep both
-executables together. If the tracker is offline, check that both are present
-and review **Settings → Tracker**. See [packaging and upgrades](docs/packaging.md).
+**Portable users should always open `Chrono.cmd`.** Starting the EXE directly
+uses your normal profile. Keep both executables together and share only the
+original packaged ZIP. A used portable folder can contain personal history.
+Keep local development builds and shortcuts private because they can include
+absolute paths from your computer.
 
-- [Privacy and deleting data](PRIVACY.md) · [Security reporting](SECURITY.md)
-- [Build, CLI and troubleshooting](docs/development.md) · [Performance](docs/perf.md)
-- [Contributing](CONTRIBUTING.md) · [Changes](CHANGELOG.md)
+## Development and support
 
-Built with [Slint](https://slint.dev/). Project code is available under
-[MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE). Third-party components
-have their own terms. See the notices included in each package.
+- [Build, CLI and troubleshooting](docs/development.md) · [Performance measurements](docs/perf.md)
+- [Packaging and upgrades](docs/packaging.md) · [Release checklist](docs/windows-release.md) · [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md) · [Reporting security issues privately](SECURITY.md)
+
+For bug reports, reproduce the problem in the demo where possible. Leave out
+databases, raw logs, personal paths and screenshots of real activity.
+
+## License
+
+Original Chrono code is available under [MIT](LICENSE-MIT) or
+[Apache-2.0](LICENSE-APACHE). Built with [Slint](https://slint.dev/) and
+[Inter](crates/app/ui/fonts/README.md). Third-party components retain their
+own terms. See the notices included in each package.

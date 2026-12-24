@@ -26,6 +26,14 @@ distributed upgrade. Do not distribute multiple builds of one product version.
 Each build has a fresh package code. Cabinet and ZIP timestamps can vary.
 The command replaces local preview outputs and checks both final hashes.
 
+Use only freshly packaged artifacts for distribution review. Rust can
+embed absolute source paths in diagnostics, even in optimized executables.
+The packaging script remaps the user profile, Cargo home, workspace and
+target directory, then checks both binaries for those prefixes in UTF-8
+and UTF-16LE. This check covers known build paths. Review other metadata
+and notices separately. Keep ordinary Cargo builds, `Chrono-local` and
+older test fixtures private.
+
 Only the two executables and five text files enter the shared payload.
 No demo, personal data, sample logs, CLI, PDB or entire target folder.
 The portable ZIP adds Chrono.cmd. Extract to a writable directory and run
