@@ -44,7 +44,7 @@ Because Chrono is designed to run continuously in the background:
 
 ## Build, Test, and Run
 
-Run from `screentime\` (using a Visual Studio / Rust MSVC environment on Windows):
+Run these commands from the repository root in a Windows MSVC development shell.
 
 ```powershell
 # Format check, strict Clippy, build, and run all unit tests

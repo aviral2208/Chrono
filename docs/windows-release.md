@@ -11,7 +11,7 @@ Keep the existing v0.1.0-phase1 tag. Packaging and publication are separate deci
 - [x] Freeze Windows x64 scope and document known gaps below.
 - [x] Configure Windows CI for formatting, strict Clippy, tests and release binaries.
 - [x] Recheck the daemon process tests on a Windows desktop.
-- [x] Confirm the [first hosted Windows run](https://github.com/aviral2208/screentime/actions/runs/51598509055) on main.
+- [x] Confirm the [first hosted Windows run](https://github.com/aviral2208/Chrono/actions/runs/51598509055) on main.
 
 Ship tracking, four window states, CPU, memory, estimated battery, calendar
 history, customizable Home, Overview, Apps and details, Activity, Settings,
@@ -526,7 +526,7 @@ Programs folder survive removal, in addition to the VM worksheet scenarios.
 
 ### First hosted Windows verification · 2026-12-24
 
-The [Windows job](https://github.com/aviral2208/screentime/actions/runs/51598509055/job/159481142368)
+The [Windows job](https://github.com/aviral2208/Chrono/actions/runs/51598509055/job/159481142368)
 passed on main at `62f6ac7` in 29m22s. It checked formatting, strict Clippy,
 workspace tests, the release CLI, dashboard and daemon builds, dependency
 notices, MSI and portable ZIP contents and checksums.

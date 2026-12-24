@@ -24,4 +24,4 @@ preferences and logs and does not securely erase disk space.
 Privacy
 The tracker stores app names, paths, icons, activity and resource data on
 this PC. Battery use is an estimate. You can pause or stop from the tray.
-Look for updates and source at https://github.com/aviral2208/screentime.
+Look for updates and source at https://github.com/aviral2208/Chrono.
