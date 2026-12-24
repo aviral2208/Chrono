@@ -115,7 +115,8 @@ interval. Never add speculative seconds to historical totals.
 ## R9 · GitHub release · v1.0.0
 
 - [x] Review local history and advertised remote tips for personal data. Refresh README, screenshots, privacy and support docs.
-- [ ] Confirm acceptance of existing author and committer metadata. Repeat the scan before visibility changes.
+- [x] Maintainer approved preserving the existing Git identities for future public display.
+- [ ] Repeat the history and hosted content scan immediately before visibility changes.
 - [ ] Confirm rights to original code, icon and demo images and approve the publisher credit.
 - [ ] Verify a confidential contact route. When public, enable GitHub private reporting and verify the form from a non-maintainer account.
 - [x] Add changelog, security and contributor guides, issue templates and a release workflow.
@@ -544,8 +545,8 @@ release workflow, approval settings and live installer tests remain pending.
   filenames, commit messages and tracked files. No matching credentials,
   local user paths or private data files surfaced. The two demo PNGs had
   only colour and resolution metadata. Pattern checks can miss sensitive
-  content. Existing Git identities include a real name and personal email.
-  Keep those details out of this checklist.
+  content. The maintainer accepted the existing author and committer
+  attribution on 2026-12-25. No history changes were made.
 - Reviewed the closed PR and all three Actions logs. No releases or hosted
   artifacts were listed. Recheck the logs immediately before publication
   because [Actions history becomes public](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility).
@@ -561,7 +562,10 @@ release workflow, approval settings and live installer tests remain pending.
   Restored the standard Apache appendix placeholder. The bundled OFL
   matches [Google Fonts Inter](https://github.com/google/fonts/blob/main/ofl/inter/OFL.txt).
   The self-contained clock SVG first appeared in e45e972 and the screenshots
-  in a65ce0e. Commit provenance alone cannot establish ownership.
+  in a65ce0e. The maintainer is reviewing rights to the original code,
+  [icon](../crates/chrono.svg), [Home](images/home.png) and
+  [Overview](images/overview.png) images and the Chrono contributors label.
+  Keep publication on hold until those decisions are recorded.
 - Regenerated notices for all 317 Windows package versions and checked
   source URL coverage, notice references and both supplemental MIT texts
   against the upstream revisions in [packaging](packaging.md). RustSec
