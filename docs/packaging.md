@@ -128,18 +128,21 @@ actual candidate and previous distributed build before shipping.
 - Original code uses MIT OR Apache-2.0. Confirm copyright holders and the
   provisional Chrono contributors publisher label before release. The Chrono
   icon comes from crates/chrono.svg. Confirm provenance and logo rights.
-- The Slint desktop licence 2.0 offers an attribution choice. The official
-  AboutSlint component is in Settings > About. Also place the official
-  badge prominently on the future download page. Review the rendered About
-  panel and badge before distribution.
+- Chrono uses the in-app attribution option in section 2(a) of the
+  [Slint desktop licence](https://slint.dev/legal/royalty-free/2.0/).
+  Keep the official AboutSlint component reachable from Settings > About.
+  Verify the rendered panel before distribution. Section 2(b) offers a
+  public webpage badge as an alternative.
 - Include Inter-OFL.txt with the static Inter instances. Review naming of
-  modified fonts against the bundled OFL. Third-party.txt collects declared
+  modified fonts if the upstream licence changes. The bundled licence
+  declares no [Reserved Font Name](https://openfontlicense.org/open-font-license-official-text/).
+  Preserve the embedded font credits and the separate OFL text. Third-party.txt collects declared
   licences, packaged texts and versioned sources, including MPL option-ext.
   The extra MIT texts come from taffy commit 0064bd54cbe38bf1d8bcd6ec6ab0704d45fb048a
   and rspolib commit 8170d99ebad29d894712ccb3dc6d0be2198d3055. Clipboard-win
-  uses the common Boost 1.0 text. Inspect transitive assets, native runtime
-  terms and copyright notices before publication. This is an inventory, not
-  legal clearance.
+  uses the common Boost 1.0 text. Before shipping binaries, verify the
+  builder's licence and applicable [Microsoft redistribution terms](https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution)
+  for the static runtime. Source publication does not include that runtime.
 - Targeted RustSec checks found rusqlite 0.43.0 and libsqlite3-sys 0.40.0
   beyond the patched thresholds for RUSTSEC-2021-0128 and RUSTSEC-2026-0459.
   A current full cargo audit of Cargo.lock remains mandatory before release.

@@ -1,9 +1,13 @@
 # Reporting security issues
 
-Please report suspected vulnerabilities privately to the maintainer.
-Use the repository's Security tab if private reporting is available.
-Otherwise request a private contact channel from the maintainer without
-posting vulnerability details publicly.
+Do not put vulnerability details in an issue, pull request, discussion or
+public log. A private repository issue can be seen by other collaborators
+and could become public if the repository changes visibility.
+
+If the repository's **Security** tab offers **Report a vulnerability**, use
+that form. Otherwise, contact the maintainer privately through the channel
+used to arrange your access. If you have no private channel, request one
+from the maintainer without including technical details or attachments.
 
 Include the affected commit or version, Windows version, expected behavior
 and a minimal reproduction with synthetic data. Omit personal history,

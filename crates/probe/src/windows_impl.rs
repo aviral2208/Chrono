@@ -37,8 +37,8 @@ use windows::Win32::System::Threading::{
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumChildWindows, EnumWindows, GetClassNameW, GetForegroundWindow, GetWindowLongW,
-    GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed,
-    GWL_EXSTYLE, WS_EX_TOOLWINDOW,
+    GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, GWL_EXSTYLE,
+    WS_EX_TOOLWINDOW,
 };
 
 use crate::frame::FrameChild;
@@ -281,7 +281,6 @@ unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL 
         return BOOL(1);
     }
 
-    let title = read_window_title(hwnd);
     let z_order_index = ctx.z_order_index;
     ctx.z_order_index += 1;
 
@@ -289,7 +288,8 @@ unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL 
         hwnd: Hwnd(hwnd.0 as usize as u64),
         pid,
         exe_path,
-        title,
+        // Captions can contain document names and messages. Classification uses geometry.
+        title: String::new(),
         rect,
         is_minimized,
         is_cloaked,
@@ -357,18 +357,6 @@ fn query_is_cloaked(hwnd: HWND) -> bool {
         )
     };
     res.is_ok() && cloaked != 0
-}
-
-fn read_window_title(hwnd: HWND) -> String {
-    let mut buf = [0u16; 256];
-    // SAFETY: `buf` is a stack array of 256 `u16`s; `GetWindowTextW` truncates safely.
-    let len = unsafe { GetWindowTextW(hwnd, &mut buf) };
-    if len <= 0 {
-        String::new()
-    } else {
-        let len = (len as usize).min(buf.len());
-        String::from_utf16_lossy(&buf[..len])
-    }
 }
 
 fn resolve_window_process(

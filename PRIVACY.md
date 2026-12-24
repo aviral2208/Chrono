@@ -5,6 +5,11 @@ measurements in a local SQLite database. Paths can include your Windows
 username. Chrono can continue tracking with the dashboard closed. Use the
 tray to pause or stop it. Starting with Windows is optional.
 
+The Windows tracker uses foreground status, window position and visibility
+to classify activity. It does not read window titles. App names and paths
+can still reveal what you were working on. The plain SQLite database has
+no application-level encryption. Protect it like other personal files.
+
 **Settings > Data & privacy** shows the active database location. The normal
 profile uses local application data. The portable launcher uses the extracted
 folder's Data directory. Anyone you give that used folder to may see your

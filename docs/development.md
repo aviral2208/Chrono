@@ -35,7 +35,7 @@ See [performance baselines and the Windows measurement protocol](perf.md) for re
 ### Minimal Resource Footprint Design
 Because Chrono is designed to run continuously in the background:
 - **Idle-first short-circuit**: `GetLastInputInfo` is checked first each second; when idle exceeds the threshold (default 5 minutes), window enumeration and process/battery polling are skipped.
-- **Window filtering and path caching** — `EnumWindows` skips invisible windows before DWM and process queries. The probe still calls `OpenProcess` and checks the process creation time to guard against PID reuse. A cache hit saves a `QueryFullProcessImageNameW` call. Snapshots still allocate memory for the window list, paths and titles.
+- **Window filtering and path caching** — `EnumWindows` skips invisible windows before DWM and process queries. The probe still calls `OpenProcess` and checks the process creation time to guard against PID reuse. A cache hit saves a `QueryFullProcessImageNameW` call. Snapshots still allocate memory for the window list and executable paths. The Windows probe leaves titles empty.
 - **Selective `sysinfo` polling**: disables unused `sysinfo` features (`disk`, `network`, `component`, `gpu`, `user`) and refreshes only CPU, memory, and `exe` once per PID.
 - **Event-driven sleep & batched SQLite writes**: waits on `mpsc::Receiver::recv_timeout` for instant Ctrl+C wakeup, flushes to SQLite once per minute in a single transaction, and runs SQLite in `WAL` mode with `synchronous = NORMAL`, `cache_size = -2000` (~2 MB cap), and `prepare_cached`.
 - **Mathematically exact averages**: stores raw `sum` and `n` columns (`SUM(cpu_sum) / SUM(cpu_n)`), never averages of averages.
