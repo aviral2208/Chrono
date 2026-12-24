@@ -10,7 +10,8 @@ Keep the existing v0.1.0-phase1 tag. Packaging and publication are separate deci
 - [x] Audit the workspace, lockfile, platform dependencies and storage contract.
 - [x] Freeze Windows x64 scope and document known gaps below.
 - [x] Configure Windows CI for formatting, strict Clippy, tests and release binaries.
-- [ ] Confirm the first hosted run after push. Recheck interactive tests on a Windows desktop.
+- [x] Recheck the daemon process tests on a Windows desktop.
+- [ ] Confirm the first hosted run after push.
 
 Ship tracking, four window states, CPU, memory, estimated battery, calendar
 history, customizable Home, Overview, Apps and details, Activity, Settings,
@@ -64,7 +65,8 @@ interval. Never add speculative seconds to historical totals.
 - [x] Handle foreground borderless fullscreen windows and skip shell-cloaked widgets.
 - [ ] Verify physical display switching and disconnect, Win+D, virtual desktops and
   fullscreen transitions on Windows in both widget modes. Include mixed DPI.
-- [ ] Exercise Windows light/dark changes and each close action interactively.
+- [x] Exercise all three dashboard close actions with isolated settings.
+- [ ] Exercise Windows light/dark changes interactively.
 - [x] Data location and size, confirmed deletion, privacy explanation, About and credits.
 
 ## R4 · Accuracy · v0.6
@@ -471,3 +473,28 @@ upgrade identity. Use only the corrected local fixtures with these MSI hashes.
 Live checks remain pending. No disposable Windows guest or install media
 located on the Windows Home host. Check that unrelated files in the shared
 Programs folder survive removal, in addition to the VM worksheet scenarios.
+
+### Desktop and portable checks · 2026-12-24
+
+- Opened the extracted 0.1.1 dashboard with a fresh explicit database path.
+  Closing before consent left the database absent. Selected close modes via
+  isolated settings and sent normal window close requests. Close dashboard
+  let the tracker continue to its 12-second limit. Minimize left the window
+  iconic with tracking disabled. Quit Chrono stopped the tracker after about
+  three seconds and exited. SQLite integrity and foreign keys passed before
+  removing the disposable tracking database.
+- Opened two portable copies in paths with spaces and confirmed the database
+  arguments followed each copy. Moving Data preserved the light preference.
+  Added a temporary directory probe for pre-existing read-only Data folders.
+  Verified rejection with write access denied, then restored access and
+  verified launch and probe cleanup in a path containing a space and `!`.
+  This checks directory creation. Individual files can still be locked.
+- Repacked both fixture ZIPs with the updated launcher. The ICE-validated
+  MSIs retain the hashes above. Both payload comparisons and upgrade
+  preflight passed. Repeat portable checks on a second account in the VM.
+- Windows CI now exercises actual packaging on pull requests. The verifier
+  checks column rule coverage, executable metadata and empty-directory-only
+  removal. Ran the CLI and packaging build offline in an isolated source
+  copy. Parsed the workflow scripts and checked matching and mismatched
+  preview tags locally. Uploads now select only the matching version.
+  GitHub-hosted runs and release approval settings remain unverified.

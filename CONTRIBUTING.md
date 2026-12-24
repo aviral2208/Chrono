@@ -17,3 +17,9 @@ Describe the user-visible change and checks performed in your pull request.
 For UI changes, include synthetic screenshots. Keep local databases, logs,
 traces, packages and build output out of commits. Follow the
 [security policy](SECURITY.md) for sensitive reports.
+
+For dependency changes, follow the [inventory review](docs/packaging.md#reviewing-dependency-changes).
+For packaging changes, run `.\scripts\package-windows.ps1` and inspect the
+checksums. Windows CI builds the CLI and validates the MSI and ZIP locally
+on the runner. It does not install Chrono or upload packages. Run ICE and
+record [disposable VM results](docs/vm-verification.md) separately.

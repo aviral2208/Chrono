@@ -4,8 +4,9 @@ Chrono is a Windows x64 desktop app for understanding where your screen time goe
 It records activity locally and shows which apps had focus, which stayed visible
 and how much CPU and memory they used.
 
-**Development preview** · The Windows packages are unsigned and still undergoing
-installation and upgrade testing. See the [release checklist](docs/windows-release.md).
+**Development preview** · Windows x64 only. The local packages are unsigned.
+Clean-machine installation, upgrade and removal tests are still pending.
+See the [release checklist](docs/windows-release.md).
 
 ![Chrono Home in light mode with synthetic daily activity](docs/images/home.png)
 
@@ -21,6 +22,21 @@ Build Tools and a Windows SDK. From the repository root in PowerShell 5.1 or lat
 Open **Chrono Demo** in the generated **Chrono-local** folder. It shows 400 days
 of synthetic history on a fixed date. Use this shortcut for presentations.
 The separate **Chrono** shortcut opens your personal profile.
+
+For a quick tour, compare two weeks in **Overview**, select an app in **Apps**,
+then find its sessions in **Activity**. The demo uses a fixed date and disables
+tracking and history deletion.
+
+## Start tracking
+
+Open **Chrono** and choose **Start tracking** to start the collector now and
+on future dashboard launches. **Continue without tracking** lets you browse
+existing history. Change this choice in **Settings → Tracker**. Starting
+with Windows is a separate opt-in.
+
+Chrono stores app names, executable paths, icons and usage locally. Use
+**Settings → Data & privacy** to find your database. Read the
+[privacy guide](PRIVACY.md) before sharing a screenshot or moving your data.
 
 ## Explore your day
 
@@ -39,11 +55,16 @@ affect visibility and memory estimates.
 
 ## Installation and support
 
-Extract the entire portable preview to a writable folder and open `Chrono.cmd`.
-Launching the executable directly uses your normal profile. Keep the app and
-daemon together. If the tracker is offline, check that both executables are
-present and review **Settings → Tracker**. For MSI testing use a disposable
-Windows profile. See [packaging and upgrades](docs/packaging.md).
+| Build | How to open it | Where history lives |
+|---|---|---|
+| Local demo | **Chrono Demo** shortcut | Synthetic database in `Chrono-local` |
+| Local desktop | **Chrono** shortcut | Your Windows profile |
+| Portable ZIP | Extract everything to a writable folder and open `Chrono.cmd` | `Data` inside the extracted folder |
+| MSI preview | Test only in a [disposable Windows VM](docs/vm-verification.md) | The guest user's profile |
+
+Launching the portable EXE directly uses your normal profile. Keep both
+executables together. If the tracker is offline, check that both are present
+and review **Settings → Tracker**. See [packaging and upgrades](docs/packaging.md).
 
 - [Privacy and deleting data](PRIVACY.md) · [Security reporting](SECURITY.md)
 - [Build, CLI and troubleshooting](docs/development.md) · [Performance](docs/perf.md)

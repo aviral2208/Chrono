@@ -20,13 +20,7 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
-      - name: Verify Windows dependency inventory and licence texts
+      - run: cargo build --locked --release -p screentime-cli
+      - name: Build dashboard and daemon, verify notices, MSI, portable ZIP and hashes
         shell: pwsh
-        run: ./scripts/package/notices.ps1 -Destination "$env:RUNNER_TEMP/Third-party.txt"
-      - run: cargo build --locked --release -p screentime-app -p screentime-daemon -p screentime-cli
-      - name: Verify distribution inputs
-        shell: pwsh
-        run: |
-          foreach ($name in 'screentime-app', 'screentime-daemon', 'screentime-cli') {
-            if (!(Test-Path "target/release/$name.exe" -PathType Leaf)) { throw "Missing $name" }
-          }
+        run: ./scripts/package-windows.ps1
