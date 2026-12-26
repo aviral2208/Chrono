@@ -4,26 +4,16 @@
 had your attention, which stayed visible, and how much CPU and memory they used.
 A native Rust and Slint dashboard reads your history from a local SQLite database.
 
-[Try the demo](#try-the-demo) · [Tracking and privacy](#tracking-and-privacy) · [Build guide](docs/development.md) · [Release status](docs/windows-release.md)
+[Watch the demo](#watch-the-demo) · [Tracking and privacy](#tracking-and-privacy) · [Build guide](docs/development.md) · [Release status](docs/windows-release.md)
 
-![Chrono Home in light mode showing synthetic daily activity](docs/images/home.png)
+## Watch the demo
+
+![Chrono walkthrough showing daily screen time, weekly comparisons, app resource use, activity, themes, the desktop widget and local storage](docs/media/chrono.gif)
+
+[Download the full-resolution MP4](docs/media/chrono.mp4?raw=true) · 28 seconds · Silent, with captions and synthetic activity
 
 > **Development preview.** The Windows packages are unsigned. Clean-machine
-> installation, upgrade and removal tests are pending. For a first look, use
-> the demo with synthetic data.
-
-## Try the demo
-
-From the repository root on Windows x64, use PowerShell 5.1 or 7 with stable
-Rust (MSVC), Visual Studio C++ Build Tools and a Windows SDK.
-
-```powershell
-.\scripts\build-local.ps1
-```
-
-Open **Chrono Demo** in the generated **Chrono-local** folder. It includes
-400 days of synthetic history, uses a fixed review date, and disables tracking
-and history deletion. The separate **Chrono** shortcut opens your normal profile.
+> installation, upgrade and removal tests are pending.
 
 ## Explore your day
 
@@ -64,7 +54,6 @@ with Windows is a separate opt-in.
 
 | Build | How to open it | Where history lives |
 |---|---|---|
-| Local demo | **Chrono Demo** shortcut | Synthetic database in `Chrono-local` |
 | Local desktop | **Chrono** shortcut | Your Windows profile |
 | Portable ZIP | Extract everything to a writable folder and open `Chrono.cmd` | `Data` inside the extracted folder |
 | MSI preview | Test only in a [disposable Windows VM](docs/vm-verification.md) | The guest user's profile |
@@ -81,14 +70,14 @@ absolute paths from your computer.
 - [Packaging and upgrades](docs/packaging.md) · [Release checklist](docs/windows-release.md) · [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md) · [Reporting security issues privately](SECURITY.md)
 
-For bug reports, reproduce the problem in the demo where possible. Leave out
+For bug reports, reproduce the problem with synthetic data where possible. Leave out
 databases, raw logs, personal paths and screenshots of real activity.
 
 ## License
 
 Copyright © 2026 Aviral Varma, publisher of Chrono.
 
-You may use the original Chrono code, clock logo and demo screenshots under
+You may use the original Chrono code, clock logo, screenshots and walkthrough under
 either [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
 Built with [Slint](https://slint.dev/) and
 [Inter](crates/app/ui/fonts/README.md). Third-party components retain their

@@ -601,3 +601,12 @@ release workflow, approval settings and live installer tests remain pending.
   immediately before making the repository public.
 - The repository stays private. After an authorized public launch, enable
   the reporting form described in [SECURITY.md](../SECURITY.md).
+
+### README walkthrough
+
+The [28-second tour](../README.md#watch-the-demo) uses synthetic R6 captures
+of Home, Overview, Apps, Activity, appearance, widget and privacy settings.
+Captions and an animated pointer illustrate the navigation. The inline GIF
+and silent MP4 show the same sequence at different resolutions. No desktop
+recording, personal database, application download or audio is included.
+Keep the isolated demo build instructions in the development guide.

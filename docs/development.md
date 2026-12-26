@@ -44,7 +44,9 @@ Because Chrono is designed to run continuously in the background:
 
 ## Build, Test, and Run
 
-Run these commands from the repository root in a Windows MSVC development shell.
+Use Windows x64, stable Rust with the MSVC toolchain, Visual Studio C++
+Build Tools and a Windows SDK. Run these commands from the repository root
+in PowerShell 5.1 or 7 in a Windows MSVC development shell.
 
 ```powershell
 # Format check, strict Clippy, build, and run all unit tests

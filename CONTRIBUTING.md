@@ -1,6 +1,6 @@
 # Contributing to Chrono
 
-Start with the [demo](README.md#try-the-demo) and [development guide](docs/development.md).
+Start with the [walkthrough](README.md#watch-the-demo) and [development guide](docs/development.md).
 Use an isolated database for experiments. Keep SQL in storage, platform probes
 in probe and analytics independent of I/O. See the [analytics](docs/adr/0001-analytics.md)
 and [daemon](docs/adr/0002-daemon.md) decisions.
