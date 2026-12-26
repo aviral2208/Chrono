@@ -638,3 +638,38 @@ Keep the isolated demo build instructions in the development guide.
   hosted approvals, native redistribution rights and installer lifecycle
   before distribution. Keep [beta notes](beta.md) in draft and defer live
   download links until verified assets exist. The two-hour run stays deferred.
+
+### Private GitHub review · 2026-12-26
+
+- Refreshed RustSec to bc59f0e1a. Cargo audited 649 locked dependencies
+  against 1,691 advisories. No known vulnerabilities surfaced. The same
+  eight maintenance warnings remain open.
+- The private default branch was main at ca0ab81. The only other advertised
+  branch, feature-daemon at 227dc04, and the merged PR #1 head are ancestors
+  of that commit. No remote tags or releases were listed. Keep the seven
+  divergent local branches private. Each has unmatched patches.
+- All four hosted runs succeeded, most recently
+  [Windows on ca0ab81](https://github.com/aviral2208/Chrono/actions/runs/51668782571).
+  Scanned 7,671 log lines and the PR title and body for common token and
+  personal path patterns. No matches, review comments, issue comments,
+  commit comments, hosted artifacts or Actions caches surfaced. Repeat
+  after the next push. Local changes still need hosted CI and a visual
+  check of the walkthrough on GitHub.
+- One admin had access. The default workflow token is read-only and
+  cannot approve PRs. No repository Actions secrets or variables were
+  listed. Workflows pin actions by SHA, but GitHub does not enforce this.
+  No branch protection, rulesets or environments were configured. Before
+  accepting external changes, protect main against deletion and force
+  pushes and require the Windows verify job. Configure the release
+  environment with reviewed tag restrictions and an approval gate before
+  dispatching a draft. Naming the environment in YAML alone is insufficient.
+- Proposed About text for the empty description is “Local screen time,
+  app activity and resource monitoring for Windows x64, built with Rust
+  and Slint.” Suggested topics include `windows`, `rust`, `slint`, `sqlite`,
+  `screen-time` and `resource-monitor`. Use the synthetic Home view for
+  the social preview. Review the crop before saving.
+- The installed Visual Studio Build Tools 2026 Redist.txt points to the
+  [Microsoft distribution list](https://learn.microsoft.com/en-us/visualstudio/releases/2026/redistribution).
+  It does not establish the builder's licence. Confirm the applicable
+  build and static runtime distribution rights for the actual release
+  builder before shipping binaries. Source publication is independent.
