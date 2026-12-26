@@ -1,10 +1,13 @@
 # Chrono
 
+[![Windows CI](https://github.com/aviral2208/Chrono/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/aviral2208/Chrono/actions/workflows/windows.yml)
+[Windows x64](#build-on-windows) · [MIT or Apache-2.0](#license)
+
 **Screen time and resource monitoring for Windows x64.** Chrono shows which apps
 had your attention, which stayed visible, and how much CPU and memory they used.
 A native Rust and Slint dashboard reads your history from a local SQLite database.
 
-[Watch the demo](#watch-the-demo) · [Tracking and privacy](#tracking-and-privacy) · [Build guide](docs/development.md) · [Release status](docs/windows-release.md)
+[Watch the demo](#watch-the-demo) · [Build on Windows](#build-on-windows) · [Tracking and privacy](#tracking-and-privacy) · [Release status](docs/windows-release.md)
 
 ## Watch the demo
 
@@ -14,6 +17,25 @@ A native Rust and Slint dashboard reads your history from a local SQLite databas
 
 > **Development preview.** The Windows packages are unsigned. Clean-machine
 > installation, upgrade and removal tests are pending.
+
+## Build on Windows
+
+The repository ZIP contains source code. To run Chrono today, use Windows
+x64 with PowerShell 5.1 or 7, stable Rust (MSVC), Visual Studio C++ Build
+Tools and a Windows SDK. Extract the source or clone the repository, then
+run this command in PowerShell from the folder containing `Cargo.toml`.
+
+```powershell
+.\scripts\build-local.ps1
+```
+
+Open **Chrono** in the generated **Chrono-local** folder. Choose **Start
+tracking** to record your activity. Allow about a minute for the first
+measurements to appear. To explore the interface without recording anything,
+watch the walkthrough above.
+
+See the [development guide](docs/development.md) for troubleshooting and
+the [Windows package guide](#windows-packages) for preview builds.
 
 ## Explore your day
 

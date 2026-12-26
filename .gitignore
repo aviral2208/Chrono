@@ -12,6 +12,8 @@ target/
 *.db.lock
 *.sqlite
 *.sqlite3
+*.sqlite.lock
+*.sqlite3.lock
 *.sqlite*-wal
 *.sqlite*-shm
 *.sqlite*-journal

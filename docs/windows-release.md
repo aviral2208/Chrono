@@ -610,3 +610,31 @@ Captions and an animated pointer illustrate the navigation. The inline GIF
 and silent MP4 show the same sequence at different resolutions. No desktop
 recording, personal database, application download or audio is included.
 Keep the isolated demo build instructions in the development guide.
+
+### Local prepublication review · 2026-12-26
+
+- Reviewed the branches without deleting additional refs. Seven local tips
+  are outside main's ancestry. Keep them until their changes are compared.
+  The only tracked TODO found concerns the documented GPU limitation.
+- Before this update, 86 reachable commits and 554 distinct blobs passed
+  local checks for selected credential formats, Windows profile paths and
+  private file extensions. Sampled walkthrough frames and inspected GIF
+  and MP4 metadata. No personal details surfaced. Repeat with current
+  remote refs and hosted logs immediately before opening the repository.
+- Cached RustSec data reported no known vulnerabilities. The eight
+  unmaintained crates were bincode, chrono, chrono-tz, pin-utils,
+  ttf-parser, zbus_names, zvariant and zvariant_derive. Only chrono and
+  pin-utils appear in the 317-entry Windows inventory, which includes
+  build dependencies. Refresh advisories online before launch.
+- Reviewed opt-in HKCU startup, collector shutdown and the tracker lock
+  and schema checks around history clearing. A new isolated 400-day
+  synthetic database passed integrity and foreign-key checks.
+- Packaging rejected stale publisher resources. Rebuilding the two crates
+  as described in [packaging](packaging.md) restored Aviral Varma in both
+  executables. The unsigned 0.1.0 MSI and ZIP passed payload and checksum
+  checks. ICE found only seven expected per-user ICE91 warnings. No install.
+- Windows CI requests read access. Release drafting uses a manual tag
+  dispatch and a separate write job in the release environment. Verify
+  hosted approvals, native redistribution rights and installer lifecycle
+  before distribution. Keep [beta notes](beta.md) in draft and defer live
+  download links until verified assets exist. The two-hour run stays deferred.

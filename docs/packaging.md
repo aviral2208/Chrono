@@ -26,6 +26,19 @@ distributed upgrade. Do not distribute multiple builds of one product version.
 Each build has a fresh package code. Cabinet and ZIP timestamps can vary.
 The command replaces local preview outputs and checks both final hashes.
 
+If verification reports an unexpected publisher, check the company and
+copyright in both EXEs against `crates/windows_resources.rs`. If the source
+is correct but generated resources are stale, close any running build
+processes and rebuild the affected Cargo outputs from the repository root.
+
+```powershell
+cargo clean --offline --release -p screentime-app -p screentime-daemon
+.\scripts\package-windows.ps1
+```
+
+This removes local release build outputs for those crates. Rebuild local
+shortcuts separately if needed. Keep the publisher check enabled.
+
 Use only freshly packaged artifacts for distribution review. Rust can
 embed absolute source paths in diagnostics, even in optimized executables.
 The packaging script remaps the user profile, Cargo home, workspace and
