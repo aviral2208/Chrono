@@ -10,6 +10,7 @@ mod live;
 mod motion;
 mod overview;
 mod settings;
+mod updates;
 mod window;
 mod generated {
     #![allow(missing_docs, clippy::all, clippy::unwrap_used, clippy::expect_used)]
@@ -112,6 +113,9 @@ fn main() -> anyhow::Result<()> {
     motion::install(&ui);
     ui.set_demo(options.demo);
     settings::install(&ui, &path, options.light, options.widget, options.on_top)?;
+    if !options.demo && options.run_for.is_none() {
+        updates::install(&ui, &path, options.widget);
+    }
     if let Ok(size) = std::env::var("CHRONO_PREVIEW_SIZE") {
         if let Some((w, h)) = size.split_once('x') {
             ui.window()

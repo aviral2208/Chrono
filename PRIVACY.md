@@ -21,3 +21,18 @@ Uninstalling retains user data. Clearing history does not securely erase storage
 
 Keep databases, logs, exports and performance traces out of bug reports.
 Reproduce issues with demo data and review screenshots for identifying details.
+
+## Optional update checks
+
+In **Settings → About**, you can check manually or enable a daily check
+on dashboard launch. Automatic checks are off by default. The dashboard
+requests public release metadata from api.github.com over HTTPS. GitHub
+receives ordinary connection information such as your IP address and
+a generic Chrono user agent. Chrono compares versions locally and sends
+no database contents, device ID or usage statistics. The tracker does
+not check for updates. Demo and bounded diagnostic runs disable this feature.
+
+The channel, daily preference, last attempt time and skipped version are
+stored beside the database in a separate `.updates.toml` file. Opening
+release notes or downloading a package uses your browser and its privacy
+settings. GitHub counts release downloads and repository visits separately.

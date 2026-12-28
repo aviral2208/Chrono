@@ -1,4 +1,5 @@
-import {Settings} from "settings.slint";
+import {Settings,Updates} from "settings.slint";
+export {Updates}
 import {Preferences} from "widget.slint";
 export {WidgetWindow} from "widget.slint";
 import {Home,HomeSlot,Report} from "home.slint";
@@ -172,6 +173,7 @@ export component OverviewWindow inherits Window {
                 if root.menu {root.menu=false;}
                 else if root.info!="" {root.info="";}
                 else if root.drawer {root.drawer=false;}
+                else if Updates.prompt {Updates.prompt=false;}
                 else {root.toast="";}
                 focus.focus();return accept;
             }
@@ -435,6 +437,22 @@ export component OverviewWindow inherits Window {
         }
         if root.toast!="": Panel { x:2 * T.u;y:parent.height - 8 * T.u;width:parent.width - 4 * T.u;height:6 * T.u;background:T.raised;
             Label {text:root.toast;horizontal-alignment:center;}
+        }
+    }
+    if Updates.prompt && !root.welcome && !root.menu && !root.drawer && root.info=="": Panel {
+        width:min(parent.width - 6 * T.u,84 * T.u);height:21 * T.u;
+        x:(parent.width - self.width)/2;y:parent.height - self.height - 3 * T.u;
+        background:T.raised;
+        TouchArea {}
+        VerticalLayout {padding:2 * T.u;spacing:T.u;
+            Title {text:"Chrono "+Updates.available+" is available";}
+            Label {text:"Installed: "+root.version+" · Close Chrono and exit the tray before updating.";wrap:word-wrap;}
+            HorizontalLayout {spacing:T.u;alignment:start;
+                Btn {label:Updates.portable ? "Download ZIP" : "Download MSI";active:true;clicked=>{Updates.action("download");}}
+                Btn {label:"Release notes";clicked=>{Updates.action("notes");}}
+                Btn {label:"Remind later";clicked=>{Updates.prompt=false;}}
+                Btn {label:"Skip version";clicked=>{Updates.action("skip");}}
+            }
         }
     }
     if root.welcome: Rectangle {
