@@ -703,3 +703,11 @@ Installation and the two-hour performance run remain deferred.
   README and workflow draft wording (both mark builds as internal), and
   regenerate packages and hashes after any edits. Keep the first public
   release marked as a beta. Verify hosted CI for the actual release commit.
+
+### Beta dependency review
+
+The refreshed audit flagged RUSTSEC-2026-0724 in zbus 5.19.0 outside the
+Windows dependency tree. Updated zbus and zbus_macros to 5.19.1. Replaced
+yanked field-offset 0.3.6 with 0.3.8, the only Windows inventory change.
+Both licence texts remain present under MIT OR Apache-2.0. The revised
+lockfile passed the audit with eight existing maintenance warnings.
