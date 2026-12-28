@@ -27,4 +27,8 @@ preferences and logs and does not securely erase disk space.
 Privacy
 The tracker stores app names, paths, icons, activity and resource data on
 this PC. Battery use is an estimate. You can pause or stop from the tray.
-Look for updates and source at https://github.com/aviral2208/Chrono.
+Settings > About checks public GitHub releases on request. Optional daily
+checks are off by default. GitHub receives your IP address, not your activity.
+Downloads open in your browser. Close the dashboard, widget and tray before
+updating. For portable updates keep Data and replace only the program files.
+Source and releases: https://github.com/aviral2208/Chrono.

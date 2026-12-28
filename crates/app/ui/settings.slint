@@ -16,6 +16,18 @@ component Coordinate inherits Panel {
         text <=> root.value;accepted=>{root.submit();}}
 }
 
+export global Updates {
+    in property <bool> portable;
+    in property <bool> enabled;
+    in property <bool> automatic;
+    in property <bool> beta;
+    in property <bool> busy;
+    in property <string> status;
+    in property <string> available;
+    in-out property <bool> prompt;
+    callback action(string);
+}
+
 export component Settings inherits ScrollView {
     in-out property <bool> system-theme;
     in-out property <int> launch-page;
@@ -59,7 +71,7 @@ export component Settings inherits ScrollView {
     private property <string> pos-y:prefs.py;
     changed prefs=>{pos-x=prefs.px;pos-y=prefs.py;}
     horizontal-scrollbar-policy:always-off;content-width:self.visible-width;
-    content-height:max(self.visible-height,(tab==1 ? 76 : tab==3 ? 66 : 64) * T.u);
+    content-height:max(self.visible-height,(tab==1 ? 76 : tab==3 ? 66 : tab==4 && Updates.enabled ? 90 : 64) * T.u);
     body := Rectangle {
         width:min(120 * T.u,root.width - 6 * T.u);x:(root.width - self.width)/2;y:0px;
         Title {x:0px;y:0px;height:11 * T.u;text:"Settings";font-size:3 * T.u;}
@@ -154,7 +166,22 @@ export component Settings inherits ScrollView {
                 }
             }
         }
-        if root.tab==4: Panel {y:18 * T.u;height:44 * T.u;
+        if root.tab==4 && Updates.enabled: Panel {y:18 * T.u;height:24 * T.u;
+            VerticalLayout {padding:2 * T.u;spacing:T.u;
+                Title {text:"Updates";}
+                Label {text:"Optional checks contact GitHub. No activity history is sent.";color:T.muted;}
+                HorizontalLayout {spacing:T.u;alignment:start;
+                    Btn {label:Updates.automatic ? "Daily checks: on" : "Daily checks: off";active:Updates.automatic;disabled:Updates.busy;clicked=>{Updates.action("auto");}}
+                    Btn {label:Updates.beta ? "Channel: Beta" : "Channel: Stable";outline:true;disabled:Updates.busy;clicked=>{Updates.action("channel");}}
+                    Btn {label:Updates.busy ? "Checking…" : "Check for updates";active:true;disabled:Updates.busy;clicked=>{Updates.action("check");}}
+                }
+                HorizontalLayout {spacing:T.u;
+                    Label {text:Updates.status;horizontal-stretch:1;wrap:word-wrap;}
+                    if Updates.available!="": Btn {label:"View update";outline:true;clicked=>{Updates.prompt=true;}}
+                }
+            }
+        }
+        if root.tab==4: Panel {y:(Updates.enabled ? 44 : 18) * T.u;height:44 * T.u;
             VerticalLayout {padding:3 * T.u;spacing:T.u;
                 HorizontalLayout {height:5 * T.u;spacing:2 * T.u;
                     Image {source:@image-url("../../chrono.svg");width:5 * T.u;}

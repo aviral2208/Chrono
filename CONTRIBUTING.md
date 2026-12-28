@@ -1,5 +1,9 @@
 # Contributing to Chrono
 
+Follow the [code of conduct](CODE_OF_CONDUCT.md). By contributing original
+work you agree to offer it under MIT OR Apache-2.0, matching the project.
+Identify third-party material and include its applicable terms.
+
 Start with the [walkthrough](README.md#watch-the-demo) and [development guide](docs/development.md).
 Use an isolated database for experiments. Keep SQL in storage, platform probes
 in probe and analytics independent of I/O. See the [analytics](docs/adr/0001-analytics.md)

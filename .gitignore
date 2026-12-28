@@ -43,5 +43,6 @@ Thumbs.db
 # Local issues, screenshots, diagnostics and per-database preferences
 .scratch/
 *.settings.toml
+*.updates.toml
 *.home.toml
 *.db-journal

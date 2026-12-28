@@ -7,7 +7,7 @@
 had your attention, which stayed visible, and how much CPU and memory they used.
 A native Rust and Slint dashboard reads your history from a local SQLite database.
 
-[Watch the demo](#watch-the-demo) · [Build on Windows](#build-on-windows) · [Tracking and privacy](#tracking-and-privacy) · [Release status](docs/windows-release.md)
+[Watch the demo](#watch-the-demo) · [Get Chrono](#get-chrono) · [Privacy](PRIVACY.md) · [Help](SUPPORT.md) · [Roadmap](ROADMAP.md)
 
 ## Watch the demo
 
@@ -15,8 +15,20 @@ A native Rust and Slint dashboard reads your history from a local SQLite databas
 
 [Download the full-resolution MP4](docs/media/chrono.mp4?raw=true) · 28 seconds · Silent, with captions and synthetic activity
 
-> **Development preview.** The Windows packages are unsigned. Clean-machine
-> installation, upgrade and removal tests are pending.
+## Get Chrono
+
+**Development preview.** [Build from source](#build-on-windows) to run
+Chrono today. The two Windows packages below are still in preparation.
+They are unsigned and their installation lifecycle has not been tested.
+
+| Windows installer (MSI) | Portable ZIP |
+|---|---|
+| Installs for your Windows account and adds a Start menu shortcut. | Extract to a writable folder and start **Chrono.cmd**. |
+| History stays in your Windows profile. | History travels with the **Data** folder. |
+
+**Settings → About** can check public GitHub releases manually or once
+per day on launch. Automatic checks are off by default. Choose Stable or
+Beta and open downloads in your browser. See [updates and removal](SUPPORT.md#how-do-i-update).
 
 ## Build on Windows
 
@@ -90,7 +102,7 @@ absolute paths from your computer.
 
 - [Build, CLI and troubleshooting](docs/development.md) · [Performance measurements](docs/perf.md)
 - [Packaging and upgrades](docs/packaging.md) · [Release checklist](docs/windows-release.md) · [Changelog](CHANGELOG.md)
-- [Contributing](CONTRIBUTING.md) · [Reporting security issues privately](SECURITY.md)
+- [Contributing](CONTRIBUTING.md) · [Community guidelines](CODE_OF_CONDUCT.md) · [Reporting security issues privately](SECURITY.md)
 
 For bug reports, reproduce the problem with synthetic data where possible. Leave out
 databases, raw logs, personal paths and screenshots of real activity.

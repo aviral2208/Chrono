@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a reproducible problem with Chrono on Windows.
+body:
+  - type: markdown
+    attributes:
+      value: Follow SECURITY.md for vulnerabilities. Omit real activity, usernames, executable paths, databases and raw logs.
+  - type: input
+    id: versions
+    attributes:
+      label: Windows build and Chrono version or commit
+    validations:
+      required: true
+  - type: dropdown
+    id: distribution
+    attributes:
+      label: Distribution
+      options: [MSI, Portable ZIP, Local build, Demo]
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Setup or update, Tracker, Dashboard, Widget, Data, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce with synthetic data
+      description: Include frequency, tracker state and display scaling for layout problems.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened?
+    validations:
+      required: true
