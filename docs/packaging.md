@@ -1,7 +1,7 @@
 # Chrono Windows distribution
 
-Local unsigned previews only. Nothing in this procedure publishes, signs,
-registers startup or installs Chrono. Use a disposable Windows x64 VM or
+This procedure builds unsigned packages locally. It does not publish, sign,
+register startup or install Chrono. Use a disposable Windows x64 VM or
 isolated profile for MSI testing. Never point tests at normal history.
 
 ## Build

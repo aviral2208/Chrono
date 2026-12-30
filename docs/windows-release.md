@@ -719,8 +719,8 @@ The Windows inventory is unchanged. Both shipped executables import Windows
 system DLLs without a separate Rust or Visual C++ runtime installation.
 The [Build Tools terms](https://visualstudio.microsoft.com/license-terms/vs2026-ga-diagnostic-buildtools/)
 limit the standalone exception to qualifying third-party C++ dependencies.
-Keep the binary draft unpublished pending confirmation of the builder's
-Visual Studio rights. Source distribution excludes the compiled runtime.
+The final beta used a clean Visual Studio Community 2026 build with the
+x64 MSVC 14.52.37025 toolchain. Source distribution excludes the compiled runtime.
 
 The manual installer workflow accepts the trusted checksum file hash for
 the private beta draft targeting the selected commit. It runs only on a disposable hosted
@@ -735,3 +735,19 @@ The generator now authors the empty table and package verification exercises
 the same query. The draft download job needs write-level release access to
 read unpublished assets. It never checks out or runs code. A separate job
 with read-only permissions verifies the manifest and runs the MSI checks.
+
+### First beta · 2026-12-30
+
+Published [v0.1.0-beta.1](https://github.com/aviral2208/Chrono/releases/tag/v0.1.0-beta.1)
+inside the private repository at 7466d60. Downloaded the MSI, portable ZIP
+and checksum manifest with contributor access and matched their SHA-256
+hashes against the tested build. The [hosted installer check](https://github.com/aviral2208/Chrono/actions/runs/52775143082)
+passed installation, simulated upgrade, downgrade rejection, repair, startup
+protection, removal and reinstall. The manual draft workflow targets the
+first draft only. Update its release selector before testing another beta.
+
+The prepublication review included Git history, PR refs, release files,
+media metadata and hosted logs. Retain approved author and publisher credit.
+After the visibility change, enable private vulnerability reporting, upload
+the [social preview](images/social-preview.png), and test anonymous downloads
+and update discovery. See [traffic and badges](github-stats.md).

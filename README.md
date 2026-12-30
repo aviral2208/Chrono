@@ -1,13 +1,17 @@
 # Chrono
 
 [![Windows CI](https://github.com/aviral2208/Chrono/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/aviral2208/Chrono/actions/workflows/windows.yml)
-[Windows x64](#build-on-windows) · [MIT or Apache-2.0](#license)
+[![Release v0.1.0-beta.1](docs/images/beta.svg)](https://github.com/aviral2208/Chrono/releases/tag/v0.1.0-beta.1)
+[![MIT or Apache-2.0](docs/images/license.svg)](#license)
 
 **Screen time and resource monitoring for Windows x64.** Chrono shows which apps
 had your attention, which stayed visible, and how much CPU and memory they used.
 A native Rust and Slint dashboard reads your history from a local SQLite database.
 
-[Get Chrono](#get-chrono) · [Watch the demo](#watch-the-demo) · [Privacy](PRIVACY.md) · [Help](SUPPORT.md) · [Roadmap](ROADMAP.md)
+[![Download Windows x64 installer (MSI)](docs/images/installer.svg)](https://github.com/aviral2208/Chrono/releases/download/v0.1.0-beta.1/Chrono-0.1.0-windows-x64.msi)
+[![Download portable ZIP](docs/images/portable.svg)](https://github.com/aviral2208/Chrono/releases/download/v0.1.0-beta.1/Chrono-0.1.0-windows-x64-portable.zip)
+
+[SHA-256 checksums](https://github.com/aviral2208/Chrono/releases/download/v0.1.0-beta.1/SHA256SUMS.txt) · [Setup](#get-chrono) · [Privacy](PRIVACY.md) · [Help](SUPPORT.md) · [Roadmap](ROADMAP.md)
 
 ## Watch the demo
 
@@ -17,12 +21,11 @@ A native Rust and Slint dashboard reads your history from a local SQLite databas
 
 ## Get Chrono
 
-**Windows x64 beta.** Open [GitHub Releases](https://github.com/aviral2208/Chrono/releases)
-and choose one of the assets below when available. If no beta is listed,
-[build from source](#build-on-windows). The beta is unsigned. Back up your
-data before upgrading and compare the file hash with `SHA256SUMS.txt`.
+**Windows x64 beta.** Both packages run without Rust or Visual Studio.
+The beta is unsigned. Back up your data before upgrading and compare the
+file hash with `SHA256SUMS.txt`. See the [release notes](https://github.com/aviral2208/Chrono/releases/tag/v0.1.0-beta.1).
 
-| [Windows installer (MSI)](https://github.com/aviral2208/Chrono/releases) | [Portable ZIP](https://github.com/aviral2208/Chrono/releases) |
+| [Windows installer (MSI)](https://github.com/aviral2208/Chrono/releases/download/v0.1.0-beta.1/Chrono-0.1.0-windows-x64.msi) | [Portable ZIP](https://github.com/aviral2208/Chrono/releases/download/v0.1.0-beta.1/Chrono-0.1.0-windows-x64-portable.zip) |
 |---|---|
 | Installs for your Windows account and adds a Start menu shortcut. | Extract to a writable folder and start **Chrono.cmd**. |
 | History stays in your Windows profile. | History travels with the **Data** folder. |
