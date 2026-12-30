@@ -20,21 +20,18 @@ between snapshots to measure new downloads. Replaced assets can reset counts.
 Downloads include repeat requests and updates. They cannot measure installations
 or active users. The script never reads a tracking database or starts Chrono.
 
-## README block for the first published beta
+## Download links and badges
 
-After publishing, verify both asset links while signed out and replace the
-preview notice with this block. Update the tag and numeric version together
-for every release. The optional badges use Shields after publication.
-The download badge counts all assets, including checksums. Use the statistics
-script for MSI and portable ZIP counts only.
+The README uses local SVGs so its release and licence badges work in a
+private repository. When shipping another version, update the release tag,
+numeric filenames and badge text together. Compare the links with GitHub's
+asset URLs and check the hashes after downloading.
+
+When the repository is public, verify anonymous access before adding the
+live counter below. Shields cannot read private asset counts. This badge
+includes checksum downloads and repeated requests. Use the script above
+for package-only statistics.
 
 ```markdown
-[![Release](https://img.shields.io/github/v/release/aviral2208/Chrono?include_prereleases)](https://github.com/aviral2208/Chrono/releases)
 [![Asset downloads](https://img.shields.io/github/downloads/aviral2208/Chrono/total?label=asset%20downloads)](https://github.com/aviral2208/Chrono/releases)
-
-[**Release v0.1.0-beta.1**](https://github.com/aviral2208/Chrono/releases/tag/v0.1.0-beta.1)
-
-[**↓ Windows installer**](https://github.com/aviral2208/Chrono/releases/download/v0.1.0-beta.1/Chrono-0.1.0-windows-x64.msi) ·
-[**↓ Portable ZIP**](https://github.com/aviral2208/Chrono/releases/download/v0.1.0-beta.1/Chrono-0.1.0-windows-x64-portable.zip) ·
-[SHA-256 checksums](https://github.com/aviral2208/Chrono/releases/download/v0.1.0-beta.1/SHA256SUMS.txt)
 ```

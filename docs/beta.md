@@ -1,10 +1,9 @@
-# Chrono for Windows x64 · beta draft
+# Chrono for Windows x64 · first beta
 
-Draft `v0.1.0-beta.1` uses numeric package version `0.1.0`. Keep packages
-private pending redistribution review and release approval.
+`v0.1.0-beta.1` uses numeric package version `0.1.0`.
 Use a higher numeric package version for any subsequent distributed upgrade.
 
-## Release notes for review
+## Release notes
 
 Chrono brings focused screen time, app visibility, CPU and memory trends
 into one Windows dashboard. Browse daily activity, compare weeks, rearrange
@@ -16,8 +15,9 @@ ZIP** to keep history with the extracted files. Open the ZIP edition with
 `Chrono.cmd`. Check **Settings → About** for updates. Select Beta to see
 future previews. Downloads open in your browser.
 
-This beta is unsigned. Clean-machine setup, upgrades and removal have not
-been verified. Keep backups. See [support](../SUPPORT.md) for help.
+This beta is unsigned. Automated installation, simulated upgrade, repair,
+removal and reinstallation passed on a disposable Windows runner. Interactive
+clean-desktop testing remains pending. See [support](../SUPPORT.md) for help.
 
 ## What to try
 
