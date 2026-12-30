@@ -1,0 +1,34 @@
+name: Disposable Windows installer check
+on:
+  workflow_dispatch:
+    inputs:
+      manifest:
+        description: Trusted SHA256SUMS.txt SHA-256 from the verified build
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    if: github.ref == 'refs/heads/main' && github.repository == 'aviral2208/Chrono'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch the draft for this revision
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $release = gh api repos/aviral2208/Chrono/releases/501096511 | ConvertFrom-Json
+          if (!$release.draft -or $release.target_commitish -ne $env:GITHUB_SHA -or $release.tag_name -ne 'v0.1.0-beta.1') { throw 'Unexpected draft' }
+          gh release download v0.1.0-beta.1 --dir dist
+          if ($LASTEXITCODE) { throw 'Download failed' }
+      - name: Verify hashes and exercise per-user MSI
+        shell: pwsh
+        env:
+          HOST_KIND: ${{ runner.environment }}
+          EXPECTED_HASH: ${{ inputs.manifest }}
+        run: ./scripts/package/hosted-lifecycle.ps1

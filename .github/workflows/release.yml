@@ -76,7 +76,7 @@ jobs:
           }
           $commit = gh api "repos/$env:GITHUB_REPOSITORY/commits/$tag" --jq .sha
           if ($LASTEXITCODE -or $commit -cne $env:GITHUB_SHA) { throw 'Tag changed since dispatch' }
-          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --verify-tag --draft --prerelease --title "Chrono $tag preview" --notes "Unsigned internal preview. Installer lifecycle testing pending. Do not redistribute."
+          gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --verify-tag --draft --prerelease --title "Chrono $tag for Windows x64" --notes "Unsigned Windows x64 prerelease. Back up your data before upgrading. Choose the per-user MSI or extract the portable ZIP and open Chrono.cmd."
           if ($LASTEXITCODE) { throw 'Draft creation failed' }
           gh release download $tag --repo $env:GITHUB_REPOSITORY --dir downloaded
           if ($LASTEXITCODE) { throw 'Draft download failed' }

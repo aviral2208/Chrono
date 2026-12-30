@@ -711,3 +711,20 @@ Windows dependency tree. Updated zbus and zbus_macros to 5.19.1. Replaced
 yanked field-offset 0.3.6 with 0.3.8, the only Windows inventory change.
 Both licence texts remain present under MIT OR Apache-2.0. The revised
 lockfile passed the audit with eight existing maintenance warnings.
+
+### Publication candidate
+
+The new lockfile addresses RUSTSEC-2026-0740 and RUSTSEC-2026-0741.
+The Windows inventory is unchanged. Both shipped executables import Windows
+system DLLs without a separate Rust or Visual C++ runtime installation.
+The [Build Tools terms](https://visualstudio.microsoft.com/license-terms/vs2026-ga-diagnostic-buildtools/)
+limit the standalone exception to qualifying third-party C++ dependencies.
+Keep the binary draft unpublished pending confirmation of the builder's
+Visual Studio rights. Source distribution excludes the compiled runtime.
+
+The manual installer workflow accepts the trusted checksum file hash for
+the private beta draft targeting main. It runs only on a disposable hosted
+Windows runner. The older package uses the same payload with a different
+MSI product identity. This checks installer mechanics only. Standard-user
+prompts, sign-in, physical displays, two accounts and real historical
+upgrades still need separate testing. Do not run it on the development PC.
