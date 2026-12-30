@@ -17,8 +17,6 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
-    outputs:
-      revision: ${{ steps.source.outputs.revision }}
     steps:
       - id: source
         shell: pwsh
@@ -33,7 +31,6 @@ jobs:
           if ($LASTEXITCODE -or !$release.draft -or $release.target_commitish -ne $main -or $release.tag_name -ne 'v0.1.0-beta.1') { throw 'Unexpected draft' }
           gh release download v0.1.0-beta.1 --repo $repo --dir dist
           if ($LASTEXITCODE -or (Get-FileHash dist/SHA256SUMS.txt).Hash -ne $env:EXPECTED_HASH) { throw 'Download or manifest mismatch' }
-          "revision=$main" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: verified-draft
@@ -47,7 +44,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ needs.fetch.outputs.revision }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:

@@ -22,7 +22,8 @@ $work = Join-Path $env:RUNNER_TEMP 'Chrono check'
 Expand-Archive -LiteralPath $zip -DestinationPath $work
 # Exercise major upgrade with an older MSI identity and the same test payload.
 $older = "$work\older.msi"
-pwsh -NoProfile -File "$PSScriptRoot/msi.ps1" "$work\bin" $older 0.0.9
+Copy-Item -LiteralPath "$work\bin" -Destination "$work\payload" -Recurse
+pwsh -NoProfile -File "$PSScriptRoot/msi.ps1" "$work\payload" $older 0.0.9
 if ($LASTEXITCODE) { throw 'Fixture creation failed' }
 & "$PSScriptRoot/check-upgrade.ps1" -Older $older -Newer $msi
 function Invoke-ChronoInstaller($operation,$path,$expected=0) {
