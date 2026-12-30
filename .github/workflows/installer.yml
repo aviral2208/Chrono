@@ -25,10 +25,8 @@ jobs:
           EXPECTED_HASH: ${{ inputs.manifest }}
         run: |
           $repo = 'aviral2208/Chrono'
-          $main = gh api "repos/$repo/commits/main" --jq .sha
-          if ($LASTEXITCODE -or $main -notmatch '^[a-f0-9]{40}$') { throw 'Cannot identify main' }
           $release = gh api "repos/$repo/releases/501096511" | ConvertFrom-Json
-          if ($LASTEXITCODE -or !$release.draft -or $release.target_commitish -ne $main -or $release.tag_name -ne 'v0.1.0-beta.1') { throw 'Unexpected draft' }
+          if ($LASTEXITCODE -or !$release.draft -or $release.target_commitish -ne $env:GITHUB_SHA -or $release.tag_name -ne 'v0.1.0-beta.1') { throw 'Unexpected draft' }
           gh release download v0.1.0-beta.1 --repo $repo --dir dist
           if ($LASTEXITCODE -or (Get-FileHash dist/SHA256SUMS.txt).Hash -ne $env:EXPECTED_HASH) { throw 'Download or manifest mismatch' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

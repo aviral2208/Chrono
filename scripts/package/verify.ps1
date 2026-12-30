@@ -42,6 +42,9 @@ try {
     }
 } finally { $null=$view.Close() }
 if (Compare-Object @('Programs','ChronoFolder') $folders -CaseSensitive) { throw 'Unexpected MSI cleanup directories' }
+# Mirror the AppSearch lookup that otherwise fails only at installation.
+$signature = Read-MsiValue 'SELECT `FileName`,`MinVersion`,`MaxVersion`,`MinSize`,`MaxSize`,`MinDate`,`MaxDate`,`Languages` FROM `Signature` WHERE `Signature`=''RunEntry'''
+if ($signature) { throw 'RunEntry must be a raw registry lookup' }
 $checks = @(
     @('SELECT `Directory_Parent` FROM `Directory` WHERE `Directory`=''ChronoFolder''','Programs'),
     @('SELECT `Directory_Parent` FROM `Directory` WHERE `Directory`=''Programs''','LocalAppDataFolder'),

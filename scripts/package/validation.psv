@@ -65,6 +65,15 @@ RegLocator|Name|Y|||||Formatted
 RegLocator|Root|N|0|3
 RegLocator|Signature_|N|||||Identifier
 RegLocator|Type|Y|0|18
+Signature|Signature|N|||||Identifier
+Signature|FileName|N|||||Text
+Signature|MinVersion|Y|||||Text
+Signature|MaxVersion|Y|||||Text
+Signature|MinSize|Y|0|2147483647
+Signature|MaxSize|Y|0|2147483647
+Signature|MinDate|Y|0|2147483647
+Signature|MaxDate|Y|0|2147483647
+Signature|Languages|Y|||||Text
 RemoveFile|Component_|N|||Component|1|Identifier
 RemoveFile|DirProperty|N|||||Identifier
 RemoveFile|FileKey|N|||||Identifier

@@ -723,8 +723,15 @@ Keep the binary draft unpublished pending confirmation of the builder's
 Visual Studio rights. Source distribution excludes the compiled runtime.
 
 The manual installer workflow accepts the trusted checksum file hash for
-the private beta draft targeting main. It runs only on a disposable hosted
+the private beta draft targeting the selected commit. It runs only on a disposable hosted
 Windows runner. The older package uses the same payload with a different
 MSI product identity. This checks installer mechanics only. Standard-user
 prompts, sign-in, physical displays, two accounts and real historical
 upgrades still need separate testing. Do not run it on the development PC.
+
+The first hosted install exposed MSI error 2228 during AppSearch. Windows
+Installer queried the missing Signature table even for a registry search.
+The generator now authors the empty table and package verification exercises
+the same query. The draft download job needs write-level release access to
+read unpublished assets. It never checks out or runs code. A separate job
+with read-only permissions verifies the manifest and runs the MSI checks.
