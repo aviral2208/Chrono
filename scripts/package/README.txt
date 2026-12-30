@@ -1,6 +1,6 @@
-Chrono for Windows x64 - local preview
+Chrono for Windows x64 - beta
 =====================================
-Unsigned development build. Do not redistribute this preview.
+Unsigned beta. Back up your data before upgrading.
 Publisher: Aviral Varma
 Copyright (c) 2026 Aviral Varma. Original Chrono code is MIT OR Apache-2.0.
 See LICENSE-MIT.txt, LICENSE-APACHE.txt, Inter-OFL.txt and Third-party.txt.
@@ -14,7 +14,7 @@ dashboard and exit the tray before moving or replacing files. Preserve Data
 during upgrades. Never share the used folder since it may contain history.
 
 Per-user MSI
-For isolated testing only. Open Chrono from the Start menu. The installer
+Open Chrono from the Start menu. The installer
 places the binaries under LocalAppData/Programs/Chrono. It does not opt you
 into tracking or Windows sign-in. The installed app uses the normal per-user
 screentime data location. Settings > Data & privacy shows the actual path.

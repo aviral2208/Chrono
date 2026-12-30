@@ -7,7 +7,7 @@
 had your attention, which stayed visible, and how much CPU and memory they used.
 A native Rust and Slint dashboard reads your history from a local SQLite database.
 
-[Watch the demo](#watch-the-demo) · [Get Chrono](#get-chrono) · [Privacy](PRIVACY.md) · [Help](SUPPORT.md) · [Roadmap](ROADMAP.md)
+[Get Chrono](#get-chrono) · [Watch the demo](#watch-the-demo) · [Privacy](PRIVACY.md) · [Help](SUPPORT.md) · [Roadmap](ROADMAP.md)
 
 ## Watch the demo
 
@@ -17,11 +17,12 @@ A native Rust and Slint dashboard reads your history from a local SQLite databas
 
 ## Get Chrono
 
-**Development preview.** [Build from source](#build-on-windows) to run
-Chrono today. The two Windows packages below are still in preparation.
-They are unsigned and their installation lifecycle has not been tested.
+**Windows x64 beta.** Open [GitHub Releases](https://github.com/aviral2208/Chrono/releases)
+and choose one of the assets below when available. If no beta is listed,
+[build from source](#build-on-windows). The beta is unsigned. Back up your
+data before upgrading and compare the file hash with `SHA256SUMS.txt`.
 
-| Windows installer (MSI) | Portable ZIP |
+| [Windows installer (MSI)](https://github.com/aviral2208/Chrono/releases) | [Portable ZIP](https://github.com/aviral2208/Chrono/releases) |
 |---|---|
 | Installs for your Windows account and adds a Start menu shortcut. | Extract to a writable folder and start **Chrono.cmd**. |
 | History stays in your Windows profile. | History travels with the **Data** folder. |
@@ -31,6 +32,9 @@ per day on launch. Automatic checks are off by default. Choose Stable or
 Beta and open downloads in your browser. See [updates and removal](SUPPORT.md#how-do-i-update).
 
 ## Build on Windows
+
+The packaged MSI and portable ZIP include the compiled application. Users
+of those packages do not need Rust, Cargo or Visual Studio.
 
 The repository ZIP contains source code. To run Chrono today, use Windows
 x64 with PowerShell 5.1 or 7, stable Rust (MSVC), Visual Studio C++ Build
@@ -90,7 +94,7 @@ with Windows is a separate opt-in.
 |---|---|---|
 | Local desktop | **Chrono** shortcut | Your Windows profile |
 | Portable ZIP | Extract everything to a writable folder and open `Chrono.cmd` | `Data` inside the extracted folder |
-| MSI preview | Test only in a [disposable Windows VM](docs/vm-verification.md) | The guest user's profile |
+| MSI beta | Open **Chrono** from the Start menu | Your Windows profile |
 
 **Portable users should always open `Chrono.cmd`.** Starting the EXE directly
 uses your normal profile. Keep both executables together and share only the

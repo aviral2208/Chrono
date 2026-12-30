@@ -1,8 +1,7 @@
 # Chrono for Windows x64 · beta draft
 
-Proposed tag `v0.1.0-beta.1` for numeric package version `0.1.0`. No tag
-or release has been created. The current builds are unsigned internal
-previews. Keep them private until redistribution and lifecycle checks pass.
+Draft `v0.1.0-beta.1` uses numeric package version `0.1.0`. Keep packages
+private pending redistribution review and release approval.
 Use a higher numeric package version for any subsequent distributed upgrade.
 
 ## Release notes for review

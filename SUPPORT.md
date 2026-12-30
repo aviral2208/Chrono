@@ -3,7 +3,7 @@
 Chrono is a Windows x64 preview. See the [build guide](README.md#build-on-windows)
 for the current source build. GitHub's **Source code** archives contain source
 files. Only explicitly labelled MSI and portable ZIP release assets are runnable
-packages. The current unsigned previews have no verified installation lifecycle.
+packages. The beta is unsigned. Full clean-desktop testing remains pending.
 
 ## Why is the dashboard empty?
 
