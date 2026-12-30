@@ -115,6 +115,9 @@ Add-MsiRow LaunchCondition 'NOT NEWERCHRONO OR Installed' 'A newer version of Ch
 # off sign-in before ordinary removal. Keep it during an in-place upgrade.
 New-MsiTable RegLocator 'Signature_ CHAR(72) NOT NULL,Root SHORT NOT NULL,Key CHAR(255) NOT NULL,Name CHAR(255),Type SHORT' Signature_
 Add-MsiRow RegLocator RunEntry 1 'Software\Microsoft\Windows\CurrentVersion\Run' Screentime 18
+# AppSearch queries Signature even for a raw registry value. Keep the table
+# present but empty so RunEntry is not treated as a file search.
+New-MsiTable Signature 'Signature CHAR(72) NOT NULL,FileName CHAR(255) NOT NULL,MinVersion CHAR(20),MaxVersion CHAR(20),MinSize LONG,MaxSize LONG,MinDate LONG,MaxDate LONG,Languages CHAR(255)' Signature
 New-MsiTable AppSearch 'Property CHAR(72) NOT NULL,Signature_ CHAR(72) NOT NULL' 'Property,Signature_'
 Add-MsiRow AppSearch CHRONORUN RunEntry
 New-MsiTable CustomAction 'Action CHAR(72) NOT NULL,Type SHORT NOT NULL,Source CHAR(72),Target CHAR(0)' Action

@@ -22,11 +22,17 @@ $work = Join-Path $env:RUNNER_TEMP 'Chrono check'
 Expand-Archive -LiteralPath $zip -DestinationPath $work
 # Exercise major upgrade with an older MSI identity and the same test payload.
 $older = "$work\older.msi"
-pwsh -NoProfile -File "$PSScriptRoot/msi.ps1" "$work\bin" $older 0.0.9
+Copy-Item -LiteralPath "$work\bin" -Destination "$work\payload" -Recurse
+pwsh -NoProfile -File "$PSScriptRoot/msi.ps1" "$work\payload" $older 0.0.9
 if ($LASTEXITCODE) { throw 'Fixture creation failed' }
 & "$PSScriptRoot/check-upgrade.ps1" -Older $older -Newer $msi
 function Invoke-ChronoInstaller($operation,$path,$expected=0) {
-    $p = Start-Process msiexec.exe -ArgumentList "$operation ""$path"" /qn /norestart" -Wait -PassThru -WindowStyle Hidden
+    $log = Join-Path $work "$([guid]::NewGuid()).log"
+    $p = Start-Process msiexec.exe -ArgumentList "$operation ""$path"" /qn /norestart /L*v ""$log""" -Wait -PassThru -WindowStyle Hidden
+    if ($p.ExitCode -ne $expected -and (Test-Path $log)) {
+        Get-Content $log | Where-Object { $_ -match 'Return value 3|Error [0-9]{4}|Action start|Product: Chrono --|Note: 1:' } |
+            Select-Object -Last 14 | ForEach-Object { Write-Host ($_ -replace [regex]::Escape($HOME),'<profile>') }
+    }
     if ($p.ExitCode -ne $expected) { throw "$operation expected $expected, got $($p.ExitCode)" }
     Write-Host "$operation $(Split-Path $path -Leaf) returned $expected"
 }

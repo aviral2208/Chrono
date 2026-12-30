@@ -9,23 +9,44 @@ on:
 permissions:
   contents: read
 jobs:
+  fetch:
+    # GitHub requires push rights to read an unpublished release. This
+    # job never checks out the project or runs the downloaded files.
+    if: github.repository == 'aviral2208/Chrono' && github.actor == github.repository_owner
+    runs-on: windows-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - id: source
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_HASH: ${{ inputs.manifest }}
+        run: |
+          $repo = 'aviral2208/Chrono'
+          $release = gh api "repos/$repo/releases/501096511" | ConvertFrom-Json
+          if ($LASTEXITCODE -or !$release.draft -or $release.target_commitish -ne $env:GITHUB_SHA -or $release.tag_name -ne 'v0.1.0-beta.1') { throw 'Unexpected draft' }
+          gh release download v0.1.0-beta.1 --repo $repo --dir dist
+          if ($LASTEXITCODE -or (Get-FileHash dist/SHA256SUMS.txt).Hash -ne $env:EXPECTED_HASH) { throw 'Download or manifest mismatch' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-draft
+          path: dist/
+          retention-days: 1
+          if-no-files-found: error
   lifecycle:
-    if: github.ref == 'refs/heads/main' && github.repository == 'aviral2208/Chrono'
+    needs: fetch
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Fetch the draft for this revision
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $release = gh api repos/aviral2208/Chrono/releases/501096511 | ConvertFrom-Json
-          if (!$release.draft -or $release.target_commitish -ne $env:GITHUB_SHA -or $release.tag_name -ne 'v0.1.0-beta.1') { throw 'Unexpected draft' }
-          gh release download v0.1.0-beta.1 --dir dist
-          if ($LASTEXITCODE) { throw 'Download failed' }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-draft
+          path: dist
       - name: Verify hashes and exercise per-user MSI
         shell: pwsh
         env:
