@@ -19,7 +19,7 @@ In **Settings → About**, choose **Check for updates**. Stable shows regular
 releases. Beta also includes preview releases. Daily checks are optional and
 run on dashboard startup. **Remind later** dismisses a prompt until a future
 check. A manual check can show a skipped version again. Checks need public
-GitHub releases and can fail while the project is private or you are offline.
+GitHub releases and can fail if you are offline or GitHub is unreachable.
 
 **Download** opens your browser. Read the release notes, compare the downloaded
 file's SHA-256 with the published checksum and stop if they differ. Exit the

@@ -599,9 +599,6 @@ release workflow, approval settings and live installer tests remain pending.
   Git identities matched the approved attribution. No releases or hosted
   artifacts were listed. Repeat the scan after any further changes and
   immediately before making the repository public.
-- The repository stays private. After an authorized public launch, enable
-  the reporting form described in [SECURITY.md](../SECURITY.md).
-
 ### README walkthrough
 
 The [28-second tour](../README.md#watch-the-demo) uses synthetic R6 captures
@@ -748,6 +745,15 @@ first draft only. Update its release selector before testing another beta.
 
 The prepublication review included Git history, PR refs, release files,
 media metadata and hosted logs. Retain approved author and publisher credit.
-After the visibility change, enable private vulnerability reporting, upload
-the [social preview](images/social-preview.png), and test anonymous downloads
-and update discovery. See [traffic and badges](github-stats.md).
+
+### Public launch
+
+Made Chrono public with private vulnerability reporting, secret scanning
+and push protection enabled. Confirmed branch protection on main. GitHub
+reported zero open secret alerts at launch.
+
+Verified all three README download links without authentication. SHA-256
+hashes matched GitHub and the local release files. The public releases API
+returned the first beta as a prerelease for the Beta channel. Stable users
+should not receive this preview. See [traffic and badges](github-stats.md)
+and the [social preview](images/social-preview.png).
