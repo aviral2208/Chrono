@@ -2,6 +2,7 @@
 
 [![Windows CI](https://github.com/aviral2208/Chrono/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/aviral2208/Chrono/actions/workflows/windows.yml)
 [![Release v0.1.0-beta.1](docs/images/beta.svg)](https://github.com/aviral2208/Chrono/releases/tag/v0.1.0-beta.1)
+[![Asset downloads](https://img.shields.io/github/downloads/aviral2208/Chrono/total?label=asset%20downloads)](https://github.com/aviral2208/Chrono/releases)
 [![MIT or Apache-2.0](docs/images/license.svg)](#license)
 
 **Screen time and resource monitoring for Windows x64.** Chrono shows which apps
